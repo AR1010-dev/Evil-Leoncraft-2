@@ -107,7 +107,7 @@ export class Hud {
     this._drawn = true;
     this._hook(g);
     const W = g.width, H = g.height, cx = Math.floor(W / 2);
-    const inv = this.inv, survival = inv.mode === 'survival';
+    const inv = this.inv, survival = !!this.stats;
 
     // burning, in first person: the game's flames up the lower part of the view, under the HUD
     if (this.stats && this.stats.fire && this.crosshair) this._fire(g, now);

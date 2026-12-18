@@ -29,7 +29,7 @@
 import { Screen, Button, TextField, CycleButton, ScrollList, WHITE, GREY, onOff } from './gui.js?v=118';
 import { ConfirmScreen } from './menus.js?v=118';
 import { Net, listServers, createServer, editServer, deleteServer, srvRequests, FAIL_TEXT, SERVER_DOWN } from '../net/net.js?v=118';
-import { Account } from '../net/account.js?v=118';
+import { Account, clearNetworkEndpoint, networkEndpoint, setNetworkEndpoint } from '../net/account.js?v=118';
 import { LoginScreen, AccountScreen } from './account.js?v=118';
 import { parseSeed } from '../gen/random.js?v=118';
 import { MapRequestsScreen } from './maprequests.js?v=118';
@@ -258,6 +258,9 @@ export class MultiplayerScreen extends Screen {
     this.delB = this.add(new Button(W / 2 - 74, H - 28, 70, 20, 'Delete', () => this.remove()));
     this.add(new Button(W / 2 + 4, H - 28, 70, 20, 'Refresh', () => this.refresh()));
     this.add(new Button(W / 2 + 80, H - 28, 75, 20, 'Back', () => g.back()));
+    const networkX = staffHere() ? W - 182 : W - 92;
+    this.add(new Button(networkX, 6, 86, 20, 'Network', () => g.open(new NetworkSettingsScreen()),
+      'Use an alternate Leoncraft network endpoint or connect directly to a server'));
     // mods and admins: the servers players asked for, and the players' Leon Network maps, waiting for approval (Spectate joins the network to look round a map)
     this.reqB = staffHere() ? this.add(new Button(W - 92, 6, 86, 20, 'Requests', () => g.open(new MapRequestsScreen(() => {
       const hub = this.servers.find(x => x.id === 'hub');
@@ -271,6 +274,7 @@ export class MultiplayerScreen extends Screen {
     this.fill();
     if (!this.loaded) { this.loaded = true; this.refresh(); }
   }
+
   sel() { const e = this.list.selected; return e ? e.s : null; }
   updateButtons() {
     const s = this.sel();
@@ -440,6 +444,94 @@ export class MultiplayerScreen extends Screen {
     }
     if (e.key === 'Enter' && L.selected) { this.join(L.selected.s); return true; }
     return false;
+  }
+}
+
+/* ---- alternate network endpoint and direct connection ---- */
+class NetworkSettingsScreen extends Screen {
+  constructor() {
+    super('Network');
+    this.endpointField = new TextField(0, 0, 200, 20, {
+      value: networkEndpoint(), maxLength: 240, hint: 'wss://host/mc/ws',
+      onEnter: () => this.saveEndpoint(),
+    });
+    this.serverField = new TextField(0, 0, 200, 20, {
+      value: '', maxLength: 64, hint: 'Server ID', onEnter: () => this.connect(false),
+    });
+    this.passwordField = new TextField(0, 0, 200, 20, {
+      value: '', maxLength: 32, password: true, hint: 'Private server password',
+      onEnter: () => this.connect(false),
+    });
+    this.error = '';
+    this.bad = false;
+  }
+  init() {
+    const W = this.width, H = this.height, x = Math.floor(W / 2 - 100);
+    let y = Math.max(42, Math.floor(H / 4) - 26);
+    this.labels = [];
+    for (const [label, field] of [['Network Endpoint', this.endpointField], ['Server ID', this.serverField], ['Server Password', this.passwordField]]) {
+      this.labels.push([label, x, y]);
+      field.x = x; field.y = y + 10;
+      this.add(field);
+      y += 34;
+    }
+    this.add(new Button(x, y, 98, 20, 'Save Endpoint', () => this.saveEndpoint()));
+    this.add(new Button(x + 102, y, 98, 20, 'Official Network', () => this.official()));
+    y += 24;
+    this.add(new Button(x, y, 98, 20, 'Connect', () => this.connect(false)));
+    this.add(new Button(x + 102, y, 98, 20, 'Connect as Guest', () => this.connect(true)));
+    y += 24;
+    this.add(new Button(x, y, 200, 20, 'Done', () => this.gui.back()));
+    this.errorY = y - 12;
+    this.warningY = y + 24;
+    this.top = this.labels[0][2];
+  }
+  saveEndpoint() {
+    try {
+      const endpoint = setNetworkEndpoint(this.endpointField.value);
+      this.endpointField.setValue(endpoint || networkEndpoint());
+      this.error = endpoint ? 'Custom endpoint saved.' : 'Official network restored.';
+      this.bad = false;
+    } catch (e) {
+      this.error = e.message || 'The endpoint is not valid.';
+      this.bad = true;
+    }
+    this.gui.markDirty();
+  }
+  official() {
+    clearNetworkEndpoint();
+    this.endpointField.setValue(networkEndpoint());
+    this.error = 'Official network restored.';
+    this.bad = false;
+    this.gui.markDirty();
+  }
+  connect(guest) {
+    const id = this.serverField.value.trim();
+    if (!id) {
+      this.error = 'Enter a server ID.';
+      this.bad = true;
+      this.gui.markDirty();
+      return;
+    }
+    try { setNetworkEndpoint(this.endpointField.value); }
+    catch (e) {
+      this.error = e.message || 'The endpoint is not valid.';
+      this.bad = true;
+      this.gui.markDirty();
+      return;
+    }
+    if (guest) Account.playAsGuest();
+    const parent = this.parent, g = this.gui, pw = this.passwordField.value;
+    g.back();
+    if (parent instanceof MultiplayerScreen) parent.join({ id, name: 'Direct connection', kind: pw ? 'private' : 'public' }, pw);
+  }
+  render(g, mx, my, dt) {
+    g.centered(this.title, this.width / 2, Math.max(8, this.top - 24), WHITE);
+    for (const [t, x, y] of this.labels) g.text(t, x, y, GREY);
+    super.render(g, mx, my, dt);
+    if (this.error) g.centered(this.error, this.width / 2, this.errorY, this.bad ? 0xFF5555 : GREY);
+    const warning = g.font.wrap('Custom endpoints receive your account session token. Use only a network you trust.', this.width - 20);
+    warning.forEach((line, i) => g.centered(line, this.width / 2, this.warningY + i * 9, 0xAA0000));
   }
 }
 

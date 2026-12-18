@@ -17,21 +17,62 @@
    before the game's own parts are in (js/parts.js).
 --------------------------------------------------------------------------- */
 const KEY = 'lc2_session';
+const ENDPOINT_KEY = 'lc2_network_endpoint';
 
 /* ?mp=ws://host:port/mc/ws points the game at another server (a local one
    while testing). Only on a page served from this machine: the session token
    and any password typed go wherever this points, so a link to the live site
    with ?mp= must never send them elsewhere. */
 const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/;
+function normalizeEndpoint(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  let u;
+  try {
+    if (/^https?:\/\//i.test(raw)) {
+      u = new URL(raw);
+      u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    } else if (/^wss?:\/\//i.test(raw)) u = new URL(raw);
+    else u = new URL((location.protocol === 'https:' ? 'wss://' : 'ws://') + raw);
+  } catch (e) { throw new Error('Enter a valid WebSocket endpoint.'); }
+  if (!['ws:', 'wss:'].includes(u.protocol) || !u.hostname || u.username || u.password || u.search || u.hash) {
+    throw new Error('Enter a valid endpoint without credentials, query parameters or a hash.');
+  }
+  const path = u.pathname.replace(/\/+$/, '');
+  if (path && path !== '/mc/ws') throw new Error('The endpoint path must be /mc/ws.');
+  u.pathname = '/mc/ws';
+  return u.href;
+}
+function readEndpoint() {
+  try {
+    const value = localStorage.getItem(ENDPOINT_KEY);
+    return value ? normalizeEndpoint(value) : null;
+  } catch (e) { return null; }
+}
+export function customNetworkEndpoint() { return readEndpoint(); }
+export function setNetworkEndpoint(input) {
+  const endpoint = normalizeEndpoint(input);
+  try {
+    if (endpoint) localStorage.setItem(ENDPOINT_KEY, endpoint);
+    else localStorage.removeItem(ENDPOINT_KEY);
+  } catch (e) { throw new Error('The network endpoint could not be saved.'); }
+  return endpoint;
+}
+export function clearNetworkEndpoint() {
+  try { localStorage.removeItem(ENDPOINT_KEY); } catch (e) {}
+}
 export function wsBase() {
   const h = location.hostname || 'localhost';
   if (LOCAL_PAGE.test(h)) {
     const q = new URLSearchParams(location.search).get('mp');
-    if (q && /^wss?:\/\//.test(q)) return q;
+    if (q) { try { return normalizeEndpoint(q); } catch (e) {} }
   }
+  const custom = readEndpoint();
+  if (custom) return custom;
   if (h.endsWith('leonzhao.dev') || location.protocol === 'https:') return 'wss://apps.leonzhao.dev/mc/ws';
   return 'ws://' + h + ':8600/mc/ws';
 }
+export function networkEndpoint() { return wsBase(); }
 export const httpBase = () => wsBase().replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/ws$/, '');
 
 // the game's own words for what went wrong (the server sends its own; these are for when nothing answers)
