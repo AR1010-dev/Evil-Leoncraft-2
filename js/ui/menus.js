@@ -869,6 +869,7 @@ export class EvilleoncraftSettingsScreen extends OptionsListScreen {
       new CategoryRow('Appearance'),
       new WidgetRow(new Button(0, 0, 150, 20, 'Minimap Settings...', () => g.open(new MinimapSettingsScreen())), new Button(0, 0, 150, 20, 'Lighting...', () => g.open(new ModLightingSettingsScreen()))),
       new WidgetRow(new Button(0, 0, 310, 20, 'Star Motion...', () => g.open(new StarMotionSettingsScreen()))),
+      new WidgetRow(open(ViewModelSettingsScreen), optToggle(this.options, 'viewModelEnabled', 'Enable View Model')),
       new CategoryRow('Inventory Automation'),
       new WidgetRow(open(AutoArmorSettingsScreen), open(AutoOffhandSettingsScreen)),
       new WidgetRow(new Button(0, 0, 310, 20, 'Rapid Placement (FastPlace)...', () => g.open(new FastPlaceSettingsScreen()))),
@@ -885,6 +886,64 @@ export class EvilleoncraftSettingsScreen extends OptionsListScreen {
         new Button(0, 0, 150, 20, 'Export Config', () => exportSettingsConfig(this.options)),
         new Button(0, 0, 150, 20, 'Import Config', () => importSettingsConfig(this.options, g)),
       ),
+    ];
+  }
+}
+
+class ViewModelSettingsScreen extends OptionsListScreen {
+  static label = 'View Model';
+  constructor() { super('View Model'); }
+  rows(list) {
+    const o = this.options;
+    const style = (key, label) => new CycleButton(0, 0, 150, 20, label, {
+      values: ['vanilla', 'none', 'slide', 'spin', 'flip'],
+      value: ['vanilla', 'none', 'slide', 'spin', 'flip'].includes(o.get(key)) ? o.get(key) : 'vanilla',
+      format: v => ({ vanilla: 'Vanilla', none: 'None', slide: 'Slide', spin: 'Spin', flip: 'Flip' })[v],
+      onChange: v => o.set(key, v),
+    });
+    const num = (key, label, min, max, step, format = v => v.toFixed(2)) => modSlider(o, key, label, min, max, step, format);
+    const deg = v => Math.round(v) + '°';
+    list.entries = [
+      new CategoryRow('General'),
+      new WidgetRow(optToggle(o, 'viewModelEnabled', 'Enable View Model'),
+        num('viewModelBobScale', 'Bob Scale: ', 0, 2, 0.05)),
+      new WidgetRow(num('viewModelSwayScale', 'Sway Scale: ', 0, 2, 0.05)),
+      new CategoryRow('Item Size'),
+      new WidgetRow(num('viewModelScaleX', 'Size X: ', 0.25, 2, 0.05),
+        num('viewModelScaleY', 'Size Y: ', 0.25, 2, 0.05)),
+      new WidgetRow(num('viewModelScaleZ', 'Size Z: ', 0.25, 2, 0.05)),
+      new CategoryRow('Item Position'),
+      new WidgetRow(num('viewModelPositionX', 'Position X: ', -1, 1, 0.05),
+        num('viewModelPositionY', 'Position Y: ', -1, 1, 0.05)),
+      new WidgetRow(num('viewModelPositionZ', 'Position Z: ', -1, 1, 0.05)),
+      new CategoryRow('Item Rotation'),
+      new WidgetRow(num('viewModelRotationX', 'Rotation X: ', -180, 180, 5, deg),
+        num('viewModelRotationY', 'Rotation Y: ', -180, 180, 5, deg)),
+      new WidgetRow(num('viewModelRotationZ', 'Rotation Z: ', -180, 180, 5, deg)),
+      new CategoryRow('Hit Animation'),
+      new WidgetRow(style('viewModelAttackStyle', 'Hit Style'),
+        num('viewModelAttackSpeed', 'Hit Speed: ', 0.25, 3, 0.05)),
+      new WidgetRow(num('viewModelAttackDistance', 'Hit Distance: ', 0, 2, 0.05),
+        num('viewModelAttackRotation', 'Hit Rotation: ', 0, 2, 0.05)),
+      new WidgetRow(num('viewModelAttackOffsetX', 'Hit Offset X: ', -1, 1, 0.05),
+        num('viewModelAttackOffsetY', 'Hit Offset Y: ', -1, 1, 0.05)),
+      new WidgetRow(num('viewModelAttackOffsetZ', 'Hit Offset Z: ', -1, 1, 0.05),
+        num('viewModelAttackScale', 'Hit Scale: ', 0.5, 2, 0.05)),
+      new WidgetRow(num('viewModelAttackRotationX', 'Hit Rot X: ', -180, 180, 5, deg),
+        num('viewModelAttackRotationY', 'Hit Rot Y: ', -180, 180, 5, deg)),
+      new WidgetRow(num('viewModelAttackRotationZ', 'Hit Rot Z: ', -180, 180, 5, deg)),
+      new CategoryRow('Use Animation'),
+      new WidgetRow(style('viewModelUseStyle', 'Use Style'),
+        num('viewModelUseSpeed', 'Use Speed: ', 0.25, 3, 0.05)),
+      new WidgetRow(num('viewModelUseDistance', 'Use Distance: ', 0, 2, 0.05),
+        num('viewModelUseRotation', 'Use Rotation: ', 0, 2, 0.05)),
+      new WidgetRow(num('viewModelUseOffsetX', 'Use Offset X: ', -1, 1, 0.05),
+        num('viewModelUseOffsetY', 'Use Offset Y: ', -1, 1, 0.05)),
+      new WidgetRow(num('viewModelUseOffsetZ', 'Use Offset Z: ', -1, 1, 0.05),
+        num('viewModelUseScale', 'Use Scale: ', 0.5, 2, 0.05)),
+      new WidgetRow(num('viewModelUseRotationX', 'Use Rot X: ', -180, 180, 5, deg),
+        num('viewModelUseRotationY', 'Use Rot Y: ', -180, 180, 5, deg)),
+      new WidgetRow(num('viewModelUseRotationZ', 'Use Rot Z: ', -180, 180, 5, deg)),
     ];
   }
 }

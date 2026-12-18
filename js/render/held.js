@@ -256,6 +256,7 @@ export class Held {
     this.rests = new Map();
     this.arms = [new THREE.Matrix4(), new THREE.Matrix4()];
     this.t = new THREE.Matrix4(); this.m = new THREE.Matrix4(); this.m2 = new THREE.Matrix4(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.w = new THREE.Vector3();
+    this.vm = new THREE.Matrix4();
     this.q = new THREE.Quaternion();
     this.rot = new THREE.Matrix3();
     this.bobM = new THREE.Matrix4();
@@ -506,6 +507,79 @@ export class Held {
     m.multiply(t.makeRotationY(f * -45 * DEG));
     return m;
   }
+  /* View Model's custom hit animation, around the same pivot as the vanilla
+     swing. The item is transformed in camera space before its display model
+     is multiplied in. */
+  attackViewModel(m, f, sp, P, eq, vm) {
+    const t = this.t, p = Math.max(0, Math.min(1, sp));
+    const e = Math.sin(p * PI), s = Math.sin(Math.sqrt(p) * PI);
+    m.makeTranslation(P.x, P.y - 0.6 * eq, P.z);
+    if (vm.attackStyle === 'none') return m;
+    if (vm.attackStyle === 'vanilla') {
+      m.makeTranslation(f * -0.4 * Math.sin(Math.sqrt(p) * PI) + P.x,
+        0.2 * Math.sin(p * 2 * PI) - 0.6 * eq + P.y, -0.2 * Math.sin(p * PI) + P.z);
+      m.multiply(this.attackTurn(this.m2, f, p));
+      m.multiply(t.makeTranslation(-P.x, -P.y, -P.z));
+      return m;
+    }
+    const d = vm.attackDistance * e;
+    const r = vm.attackRotation;
+    const scale = 1 + (vm.attackScale - 1) * e;
+    this.vm.makeTranslation(f * (vm.attackOffsetX + d) + (vm.attackStyle === 'slide' ? 0 : 0),
+      vm.attackOffsetY + (vm.attackStyle === 'slide' ? d * 0.35 : 0),
+      vm.attackOffsetZ - d * 0.35);
+    if (vm.attackStyle === 'spin') {
+      this.vm.multiply(t.makeRotationY(f * (vm.attackRotationY + r * 360 * e) * DEG));
+      this.vm.multiply(t.makeRotationZ(f * (vm.attackRotationZ + r * 180 * e) * DEG));
+      this.vm.multiply(t.makeRotationX((vm.attackRotationX + r * 90 * e) * DEG));
+    } else if (vm.attackStyle === 'flip') {
+      this.vm.multiply(t.makeRotationX((vm.attackRotationX + r * 180 * e) * DEG));
+      this.vm.multiply(t.makeRotationY(f * (vm.attackRotationY + r * 45 * e) * DEG));
+      this.vm.multiply(t.makeRotationZ(f * (vm.attackRotationZ + r * 45 * e) * DEG));
+    } else {
+      this.vm.multiply(t.makeRotationX((vm.attackRotationX + r * 20 * s) * DEG));
+      this.vm.multiply(t.makeRotationY(f * (vm.attackRotationY + r * 25 * s) * DEG));
+      this.vm.multiply(t.makeRotationZ(f * (vm.attackRotationZ + r * 15 * s) * DEG));
+    }
+    this.vm.multiply(t.makeScale(scale, scale, scale));
+    m.multiply(this.vm);
+    m.multiply(t.makeTranslation(-P.x, -P.y, -P.z));
+    return m;
+  }
+  /* View Model's custom use animation. `use.t / use.total` is the same
+     progress the vanilla useMove uses. */
+  useViewModel(U, use, f, vm) {
+    const t = this.t, p = Math.max(0, Math.min(1, use.t / Math.max(1, use.total) * vm.useSpeed));
+    const e = Math.sin(p * PI), s = Math.sin(Math.sqrt(p) * PI);
+    const d = vm.useDistance * e, r = vm.useRotation;
+    const scale = 1 + (vm.useScale - 1) * e;
+    U.makeTranslation(f * (vm.useOffsetX + (vm.useStyle === 'slide' ? d : 0)),
+      vm.useOffsetY + d * 0.35, vm.useOffsetZ - d * 0.35);
+    if (vm.useStyle === 'spin') {
+      U.multiply(t.makeRotationY(f * (vm.useRotationY + r * 360 * e) * DEG));
+      U.multiply(t.makeRotationZ(f * (vm.useRotationZ + r * 180 * e) * DEG));
+      U.multiply(t.makeRotationX((vm.useRotationX + r * 90 * e) * DEG));
+    } else if (vm.useStyle === 'flip') {
+      U.multiply(t.makeRotationX((vm.useRotationX + r * 180 * e) * DEG));
+      U.multiply(t.makeRotationY(f * (vm.useRotationY + r * 45 * e) * DEG));
+      U.multiply(t.makeRotationZ(f * (vm.useRotationZ + r * 45 * e) * DEG));
+    } else {
+      U.multiply(t.makeRotationX((vm.useRotationX + r * 20 * s) * DEG));
+      U.multiply(t.makeRotationY(f * (vm.useRotationY + r * 25 * s) * DEG));
+      U.multiply(t.makeRotationZ(f * (vm.useRotationZ + r * 15 * s) * DEG));
+    }
+    U.multiply(t.makeScale(scale, scale, scale));
+    return true;
+  }
+  viewModelTransform(vm) {
+    const t = this.t;
+    this.vm.makeTranslation(vm.positionX, vm.positionY, vm.positionZ);
+    this.vm.multiply(t.makeRotationX(vm.rotationX * DEG));
+    this.vm.multiply(t.makeRotationY(vm.rotationY * DEG));
+    this.vm.multiply(t.makeRotationZ(vm.rotationZ * DEG));
+    this.vm.multiply(t.makeScale(vm.scaleX, vm.scaleY, vm.scaleZ));
+    return this.vm;
+  }
   /* The hand lags a little behind a quick turn: the game keeps a view that
      follows yours half the way each tick, and turns the hand a tenth of the
      gap between them. Here as the turn of the hand's camera (the other way). */
@@ -517,7 +591,8 @@ export class Held {
     this.pitchB += (pitch - this.pitchB) * k;
     const hc = this.cam;
     hc.position.copy(cam.position);
-    hc.quaternion.copy(cam.quaternion).multiply(this.q.setFromEuler(this.e.set(0.1 * (pitch - this.pitchB), 0.1 * wrap(yaw - this.yawB), 0, 'YXZ')));
+    const vm = this.R.opts.viewModel, swayScale = vm && vm.enabled ? vm.swayScale : 1;
+    hc.quaternion.copy(cam.quaternion).multiply(this.q.setFromEuler(this.e.set(0.1 * swayScale * (pitch - this.pitchB), 0.1 * swayScale * wrap(yaw - this.yawB), 0, 'YXZ')));
   }
 
   /* ---- a frame: the arms and what they hold ---- */
@@ -535,10 +610,11 @@ export class Held {
     hc.projectionMatrixInverse.copy(hc.projectionMatrix).invert();
     hc.updateMatrixWorld();
     // the walking bob, as the game moves your hands: across and down with the step, and a little turn each way
-    const bob = state.bob, B = this.bobM;
-    B.makeTranslation(bob ? bob.x : 0, bob ? bob.y : 0, 0);
-    if (bob && bob.rz) B.multiply(t.makeRotationZ(bob.rz));
-    if (bob && bob.rx) B.multiply(t.makeRotationX(bob.rx));
+    const bob = state.bob, B = this.bobM, vm = R.opts.viewModel;
+    const bobScale = vm && vm.enabled ? vm.bobScale : 1;
+    B.makeTranslation(bob ? bob.x * bobScale : 0, bob ? bob.y * bobScale : 0, 0);
+    if (bob && bob.rz) B.multiply(t.makeRotationZ(bob.rz * bobScale));
+    if (bob && bob.rx) B.multiply(t.makeRotationX(bob.rx * bobScale));
     // the light they are in: the sky and block light where you stand, as your arm has
     const lv = (Math.round(A.sky * 255) << 8) | Math.round(A.block * 255);
     for (const H of this.hands) {
@@ -547,7 +623,8 @@ export class Held {
       // how far down the hand is while what it holds changes (0.6 a block for all the way)
       const eq = 1 - H.h;
       // only the main hand swings
-      const sp = side === 0 ? A.cur.attack : 0, sq = Math.sqrt(sp);
+      const rawSp = side === 0 ? A.cur.attack : 0;
+      const sp = vm && vm.enabled ? Math.min(1, rawSp * vm.attackSpeed) : rawSp, sq = Math.sqrt(sp);
       const arm = A.armMatrix(this.arms[side], null, side, sp, 0, 0, eq);
       if (!m) { arm.premultiply(B); continue; }
       // the use button: a shield goes up to block (its own place), anything else moves below
@@ -555,13 +632,26 @@ export class Held {
       const kind = m.userData.kind === 'shield' && use && use.kind === 'block' ? 'shieldBlock' : m.userData.kind;
       const C = this.rest(kind, side), P = C.pivot, M = this.m;
       // the item: where the game has it, swinging the game's way about its own point
-      M.makeTranslation(f * -0.4 * Math.sin(sq * PI) + P.x, 0.2 * Math.sin(sq * 2 * PI) - 0.6 * eq + P.y, -0.2 * Math.sin(sp * PI) + P.z);
-      M.multiply(this.attackTurn(this.m2, f, sp));
-      M.multiply(t.makeTranslation(-P.x, -P.y, -P.z));
+      if (vm && vm.enabled) this.attackViewModel(M, f, sp, P, eq, vm);
+      else {
+        M.makeTranslation(f * -0.4 * Math.sin(sq * PI) + P.x, 0.2 * Math.sin(sq * 2 * PI) - 0.6 * eq + P.y, -0.2 * Math.sin(sp * PI) + P.z);
+        M.multiply(this.attackTurn(this.m2, f, sp));
+        M.multiply(t.makeTranslation(-P.x, -P.y, -P.z));
+      }
       // what the use button is doing with it (eating, a bow drawn...), about the item's middle at rest
       // (a held model, the trident, turns about the hand that holds it)
       const about = kind === 'trident' ? this.c.copy(C.fist) : this.c.set(0, 1, 0).applyMatrix4(C.K);
-      if (use && kind !== 'shieldBlock' && this.useMove(this.u, use, f, about)) M.premultiply(this.u);
+      if (use && kind !== 'shieldBlock') {
+        const customUse = vm && vm.enabled && vm.useStyle !== 'vanilla';
+        if (customUse) {
+          if (vm.useStyle !== 'none') this.useViewModel(this.u, use, f, vm);
+          else this.u.identity();
+          M.premultiply(this.u);
+        } else {
+          const useForModel = vm && vm.enabled ? Object.assign({}, use, { t: use.t * vm.useSpeed }) : use;
+          if (this.useMove(this.u, useForModel, f, about)) M.premultiply(this.u);
+        }
+      }
       // (a gun's kick: back towards you and tipped up, sharp at first and easing out)
       if (side === 0 && this.kick > 0) { const e = this.kick * this.kick; M.premultiply(t.makeTranslation(0, 0.04 * e, 0.22 * e)); M.multiply(this.u.makeRotationX(0.5 * e)); }
       // the picture for it (a bow drawn back), when the pack has one
@@ -575,6 +665,7 @@ export class Held {
         v.visible = false;
         if (v.userData.chamsOutline) v.userData.chamsOutline.visible = false;
       }
+      if (vm && vm.enabled) M.multiply(this.viewModelTransform(vm));
       M.multiply(C.K).premultiply(B);
       m.matrix.multiplyMatrices(cam.matrixWorld, M);
       m.visible = true;

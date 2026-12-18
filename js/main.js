@@ -476,6 +476,23 @@ async function boot() {
   renderer.tracerRenderer = new TracerRenderer({ scene: renderer.scene, THREE });
   const syncModSettings = () => {
     const get = k => options.get(k);
+    renderer.opts.viewModel = {
+      enabled: get('viewModelEnabled') === true,
+      scaleX: get('viewModelScaleX') ?? 1, scaleY: get('viewModelScaleY') ?? 1, scaleZ: get('viewModelScaleZ') ?? 1,
+      positionX: get('viewModelPositionX') ?? 0, positionY: get('viewModelPositionY') ?? 0, positionZ: get('viewModelPositionZ') ?? 0,
+      rotationX: get('viewModelRotationX') ?? 0, rotationY: get('viewModelRotationY') ?? 0, rotationZ: get('viewModelRotationZ') ?? 0,
+      bobScale: get('viewModelBobScale') ?? 1, swayScale: get('viewModelSwayScale') ?? 1,
+      attackStyle: get('viewModelAttackStyle') || 'vanilla', attackSpeed: get('viewModelAttackSpeed') ?? 1,
+      attackDistance: get('viewModelAttackDistance') ?? 1, attackRotation: get('viewModelAttackRotation') ?? 1,
+      attackOffsetX: get('viewModelAttackOffsetX') ?? 0, attackOffsetY: get('viewModelAttackOffsetY') ?? 0, attackOffsetZ: get('viewModelAttackOffsetZ') ?? 0,
+      attackRotationX: get('viewModelAttackRotationX') ?? 0, attackRotationY: get('viewModelAttackRotationY') ?? 0, attackRotationZ: get('viewModelAttackRotationZ') ?? 0,
+      attackScale: get('viewModelAttackScale') ?? 1,
+      useStyle: get('viewModelUseStyle') || 'vanilla', useSpeed: get('viewModelUseSpeed') ?? 1,
+      useDistance: get('viewModelUseDistance') ?? 1, useRotation: get('viewModelUseRotation') ?? 1,
+      useOffsetX: get('viewModelUseOffsetX') ?? 0, useOffsetY: get('viewModelUseOffsetY') ?? 0, useOffsetZ: get('viewModelUseOffsetZ') ?? 0,
+      useRotationX: get('viewModelUseRotationX') ?? 0, useRotationY: get('viewModelUseRotationY') ?? 0, useRotationZ: get('viewModelUseRotationZ') ?? 0,
+      useScale: get('viewModelUseScale') ?? 1,
+    };
     Object.assign(renderer.opts, {
       fastLoadMarkers: get('fastLoadMarkers') !== false,
       fastLoadThreshold: get('fastLoadThreshold') ?? 40,
