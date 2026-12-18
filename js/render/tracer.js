@@ -48,12 +48,14 @@ const DEFAULT_OPTIONS = {
   lockOnOpacity: 1,
   lockOnColor: 0xffdf55,
   entityColor: 0xffffff,
+  storageColor: 0xffff00,
   teammateColor: 0x48c8ff,
   lowHealthColor: 0xff4545,
   highHealthColor: 0x62ee79,
   includePlayers: true,
   includeTeammates: true,
   includeMobs: true,
+  includeStorage: false,
   entityTypes: null,
   filterEntity: null,
   maxTargets: 128,
@@ -157,6 +159,7 @@ export class TracerRenderer {
     this._lowHealthColor = new THREE.Color(this.options.lowHealthColor);
     this._highHealthColor = new THREE.Color(this.options.highHealthColor);
     this._entityColor = new THREE.Color(this.options.entityColor);
+    this._storageColor = new THREE.Color(this.options.storageColor);
     this._teammateColor = new THREE.Color(this.options.teammateColor);
     this._lockOnColor = new THREE.Color(this.options.lockOnColor);
     this._color = new THREE.Color();
@@ -176,6 +179,7 @@ export class TracerRenderer {
     this._lowHealthColor.set(this.options.lowHealthColor);
     this._highHealthColor.set(this.options.highHealthColor);
     this._entityColor.set(this.options.entityColor);
+    this._storageColor.set(this.options.storageColor);
     this._teammateColor.set(this.options.teammateColor);
     this._lockOnColor.set(this.options.lockOnColor);
     this.mesh.renderOrder = Number(this.options.renderOrder) || 0;
@@ -247,6 +251,7 @@ export class TracerRenderer {
   _acceptEntity(entity, options) {
     if (!entity || entity.isActive === false || entity.active === false || entity.alive === false || entity.dead === true) return false;
     if (entity.isLocalPlayer === true || entity.isSelf === true) return false;
+    if (entity.isStorage === true) return options.includeStorage === true;
 
     const type = entity.type || entity.kind || entity.category;
     const isTeammate = entity.isTeammate === true || type === 'teammate';
@@ -286,7 +291,8 @@ export class TracerRenderer {
     const health = Number(entity.health);
     const maxHealth = Number(entity.maxHealth);
 
-    if (locked) this._color.copy(this._lockOnColor);
+    if (entity.isStorage === true) this._color.copy(this._storageColor);
+    else if (locked) this._color.copy(this._lockOnColor);
     else if (Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0) {
       this._color.copy(this._lowHealthColor).lerp(this._highHealthColor, THREE.MathUtils.clamp(health / maxHealth, 0, 1));
     } else if (entity.isTeammate === true || entity.type === 'teammate' || entity.kind === 'teammate' || entity.category === 'teammate') this._color.copy(this._teammateColor);

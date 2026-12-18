@@ -1379,6 +1379,9 @@ class TracerSettingsScreen extends OptionsListScreen {
         optToggle(o, 'tracerPlayers', 'Players')),
       new WidgetRow(optToggle(o, 'tracerMobs', 'Mobs'),
         optToggle(o, 'tracerRelationshipColors', 'Relationship Colors')),
+      new WidgetRow(optToggle(o, 'tracerStorage', 'Storage Blocks',
+        'Draw tracer lines to storage blocks shown by Block Highlights.'),
+        optToggle(o, 'tracerLockOn', 'Lock-On Highlight')),
       new WidgetRow(modSlider(o, 'tracerDistance', 'Max Distance: ', 8, 256, 4, v => Math.round(v) + ' blocks'),
         modSlider(o, 'tracerWidth', 'Line Thickness: ', 1, 6, 0.5, v => v.toFixed(1) + ' px')),
       new CategoryRow('Appearance'),
@@ -1387,10 +1390,8 @@ class TracerSettingsScreen extends OptionsListScreen {
         format: v => v.charAt(0).toUpperCase() + v.slice(1), onChange: v => o.set('tracerAnchor', v),
       }), optToggle(o, 'tracerHealthColors', 'Health Gradient')),
       new WidgetRow(modSlider(o, 'tracerOpacityFade', 'Distance Fade: ', 0, 1, 0.05, pct),
-        optToggle(o, 'tracerLockOn', 'Lock-On Highlight')),
+        optToggle(o, 'tracerLineOfSight', 'Line-of-Sight Only')),
       new WidgetRow(modColor(o, 'tracerLockColor', 'Lock-On Color')),
-      new CategoryRow('Visibility'),
-      new WidgetRow(optToggle(o, 'tracerLineOfSight', 'Line-of-Sight Only')),
     ];
   }
 }

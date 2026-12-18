@@ -29,7 +29,7 @@ import { Renderer } from './render/renderer.js?v=118';
 import { Overlay } from './render/overlay.js?v=118';
 import { setSkin, setSkinPart, setCape, useDefaultSkin } from './render/avatar.js?v=118';
 import { Packs, resolver, blockTextures, guiSheets, logoArt, skinUrl, colormaps, composedTextures, itemStripFrom } from './ui/pack.js?v=118';
-import { SEA, Y0 } from './world-const.js?v=118';
+import { CH, SEA, Y0 } from './world-const.js?v=118';
 import { Gui, Options, lowEndDevice } from './ui/gui.js?v=118';
 import { TitleScreen, PauseScreen, LoadingScreen, DeathScreen, ConfirmScreen, Worlds, setLogoArt, seedFrom, UPDATE } from './ui/menus.js?v=118';
 import { Account } from './net/account.js?v=118';
@@ -68,6 +68,14 @@ import { AutoOffhand } from './autooffhand.js?v=118';
 import { AutoTarget } from './autotarget.js?v=118';
 const LOCAL_PAGE = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
 const THREE = window.THREE;
+function storageHighlightKind(id) {
+  const d = BLOCKS[id];
+  if (!d) return 0;
+  if (d.shape === 'chest') return 1;
+  if (/_(?:shulker_box)$/.test(d.name) || d.name === 'shulker_box') return 2;
+  if (d.shape === 'hopper' || /^(?:barrel|dispenser|dropper|brewing_stand|furnace|blast_furnace|smoker)$/.test(d.name)) return 3;
+  return 0;
+}
 function tracerLineOfSight(world, from, to) {
   if (!world || typeof world.get !== 'function') return false;
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
@@ -362,6 +370,50 @@ async function boot() {
   let menu = null;                  // the world turning behind the title screen
   let menuStart = null;             // that world being started (makeMenu)
   let loading = null;               // { text, progress, chunks } while a world loads
+  let storageCacheWorld = null;
+  const storageCache = new Map();
+  function storageTargets(world, eye, range) {
+    if (storageCacheWorld !== world) {
+      storageCacheWorld = world;
+      storageCache.clear();
+    }
+    for (const key of storageCache.keys()) if (!world.chunks.has(key)) storageCache.delete(key);
+    const enabled = [
+      false,
+      options.get('highlightChests') !== false,
+      options.get('highlightShulkers') !== false,
+      options.get('highlightContainers') !== false,
+    ];
+    const range2 = range * range, out = [];
+    for (const c of world.chunks.values()) {
+      const key = c.cx + ',' + c.cz, ver = c.ver | 0;
+      let cache = storageCache.get(key);
+      if (!cache || cache.ver !== ver) {
+        const positions = [];
+        const n = Math.min(c.blocks.length, (c.top + 1) * 256);
+        for (let i = 0; i < n; i++) {
+          const group = storageHighlightKind(c.blocks[i]);
+          if (!group) continue;
+          positions.push([c.cx * CH + (i & 15), (i >> 8) + Y0, c.cz * CH + ((i >> 4) & 15), group]);
+        }
+        cache = { ver, positions };
+        storageCache.set(key, cache);
+      }
+      for (const [x, y, z, group] of cache.positions) {
+        if (!enabled[group]) continue;
+        const dx = x + 0.5 - eye.x, dy = y + 0.5 - eye.y, dz = z + 0.5 - eye.z;
+        if (dx * dx + dy * dy + dz * dz > range2) continue;
+        out.push({
+          id: 'storage:' + x + ',' + y + ',' + z,
+          type: 'storage',
+          isStorage: true,
+          isActive: true,
+          position: { x: x + 0.5, y: y + 0.5, z: z + 0.5 },
+        });
+      }
+    }
+    return out;
+  }
   /* After a graphics or resource pack change the page loads again straight
      back into the world you were in: no title world is made for it. */
   let resumeTo = null, resumeMp = null;
@@ -541,7 +593,9 @@ async function boot() {
       includePlayers: get('tracerPlayers') !== false,
       includeTeammates: get('tracerPlayers') !== false,
       includeMobs: get('tracerMobs') === true,
+      includeStorage: get('tracerStorage') === true,
       entityColor,
+      storageColor: get('highlightTint') ?? 0xffffff,
       teammateColor: get('tracerRelationshipColors') === false ? entityColor : 0x48c8ff,
       lowHealthColor: healthColors ? 0xff4545 : entityColor,
       highHealthColor: healthColors ? 0x62ee79 : entityColor,
@@ -1961,8 +2015,13 @@ async function boot() {
             });
           }
         }
+        if (options.get('tracerStorage') === true && options.get('blockHighlightsEnabled') !== false &&
+          options.get('xrayEnabled') !== true) {
+          const range = options.get('tracerDistance') ?? 64;
+          for (const target of storageTargets(world, v.eye, range)) tracerFrame.entities.push(target);
+        }
         tracerFrame.isLineOfSightClear = (entity, from, to) =>
-          options.get('tracerLineOfSight') === false || tracerLineOfSight(world, from, to);
+          entity.isStorage === true || options.get('tracerLineOfSight') === false || tracerLineOfSight(world, from, to);
         tracerFrame.lockedOnId = options.get('tracerLockOn') === true ? inter.entityTarget : null;
       }
       renderer.render({

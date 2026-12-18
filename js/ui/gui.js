@@ -163,6 +163,7 @@ export const DEFAULT_OPTIONS = {
   tracerHealthColors: true,
   tracerPlayers: true,
   tracerMobs: false,
+  tracerStorage: false,
   tracerDistance: 64,
   tracerAnchor: 'bottom',
   tracerOpacityFade: 0.5,
