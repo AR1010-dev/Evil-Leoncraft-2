@@ -1441,7 +1441,8 @@ class XraySettingsScreen extends OptionsListScreen {
       new CategoryRow('X-Ray'),
       new WidgetRow(optToggle(o, 'xrayEnabled', 'Enable X-Ray'),
         modSlider(o, 'xrayOpacity', 'Opacity: ', 0.1, 1, 0.05, pct)),
-      new WidgetRow(optToggle(o, 'xrayOres', 'Show Ores')),
+      new WidgetRow(optToggle(o, 'xrayOres', 'Show Ores',
+        'Ore blocks are color-coded: coal gray, iron beige, copper orange, gold yellow, redstone red, lapis blue, diamond cyan, emerald green, quartz white, ancient debris brown.')),
       new WidgetRow(modSlider(o, 'xrayDistance', 'Range: ', 0, 256, 1, v => v ? v + ' Chunks' : 'Unlimited')),
     ];
   }

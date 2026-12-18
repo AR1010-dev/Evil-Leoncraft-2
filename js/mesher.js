@@ -89,7 +89,20 @@ class Buf {
 }
 const KINDS = ['opaque', 'cutout', 'translucent', 'fluid', 'plants', 'leafIn', 'chests', 'xray'];
 const XRAY_ORE = new Uint8Array(MAX_ID);
-for (const d of BLOCKS) if (d && (/_ore$/.test(d.name) || d.name === 'ancient_debris')) XRAY_ORE[d.id] = 1;
+for (const d of BLOCKS) {
+  if (!d) continue;
+  const n = d.name;
+  if (n === 'ancient_debris') XRAY_ORE[d.id] = 10;
+  else if (/coal_ore$/.test(n)) XRAY_ORE[d.id] = 1;
+  else if (/iron_ore$/.test(n)) XRAY_ORE[d.id] = 2;
+  else if (/copper_ore$/.test(n)) XRAY_ORE[d.id] = 3;
+  else if (/gold_ore$/.test(n)) XRAY_ORE[d.id] = 4;
+  else if (/redstone_ore$/.test(n)) XRAY_ORE[d.id] = 5;
+  else if (/lapis_ore$/.test(n)) XRAY_ORE[d.id] = 6;
+  else if (/diamond_ore$/.test(n)) XRAY_ORE[d.id] = 7;
+  else if (/emerald_ore$/.test(n)) XRAY_ORE[d.id] = 8;
+  else if (/quartz_ore$/.test(n)) XRAY_ORE[d.id] = 9;
+}
 const NO_MARKS = new Int32Array(25);
 // the light's work queue, kept from column to column (4 MB is not worth making again each time)
 const Q = new Int32Array(1 << 20), QM = Q.length - 1;
@@ -721,7 +734,7 @@ function build(job, ny, c0, c1, base) {
               if (snowy) { layer = d.snowy; ftinted = 0; fTint = 0xffffff; }
               else flags |= 16;                       // grass on the dirt: the overlay, tinted
             } else if (d.overlay !== undefined && f === 3) { ftinted = 0; fTint = 0xffffff; }
-            if (xrayOre && !XRAY_ORE[nb]) face(out.xray, f, x, y, z, i, layer, flags | ftinted, fTint, 0, rnd, box, mir);
+            if (xrayOre && !XRAY_ORE[nb]) face(out.xray, f, x, y, z, i, layer, flags | ftinted, fTint, 0, rnd, box, mir, XRAY_ORE[b]);
             if (xrayOre && OPAQUE[nb]) continue;
             // a face between two leaf blocks goes where it can be left out at a distance
             const fb = d.leaves && !fastLeaf && LEAF[rb[i + NSTEP[f]]] ? out.leafIn : buf;

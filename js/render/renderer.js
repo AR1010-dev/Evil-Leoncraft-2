@@ -190,15 +190,18 @@ export class Renderer {
         uniform vec3 uChunk;
         layout(location = 0) in uvec4 aPos;
         layout(location = 1) in uvec4 aA;
+        layout(location = 3) in uvec4 aC;
         out vec2 vUv;
         flat out float vLayer;
         flat out float vShade;
+        flat out float vOre;
         void main() {
           vec3 local = vec3(aPos.xyz) / 32.0 - vec3(8.0, 0.0, 8.0) + uChunk;
           vUv = vec2(aA.xy) / 16.0;
           vLayer = float(aPos.w);
           int face = int(aA.z);
           vShade = face == 2 ? 1.0 : face == 3 ? 0.88 : 0.94;
+          vOre = float(aC.w);
           gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(local, 1.0);
         }`,
       fragmentShader: `precision highp float; precision highp int; precision highp sampler2DArray;
@@ -207,11 +210,25 @@ export class Renderer {
         in vec2 vUv;
         flat in float vLayer;
         flat in float vShade;
+        flat in float vOre;
         out vec4 outColor;
+        vec3 oreTint(float ore) {
+          if (ore < 1.5) return vec3(0.38, 0.38, 0.38);       // coal
+          if (ore < 2.5) return vec3(0.76, 0.55, 0.36);       // iron
+          if (ore < 3.5) return vec3(0.83, 0.43, 0.23);       // copper
+          if (ore < 4.5) return vec3(1.00, 0.72, 0.04);       // gold
+          if (ore < 5.5) return vec3(1.00, 0.12, 0.08);       // redstone
+          if (ore < 6.5) return vec3(0.14, 0.40, 0.95);       // lapis
+          if (ore < 7.5) return vec3(0.10, 0.85, 0.88);       // diamond
+          if (ore < 8.5) return vec3(0.12, 0.78, 0.34);       // emerald
+          if (ore < 9.5) return vec3(0.92, 0.87, 0.75);       // quartz
+          return vec3(0.56, 0.25, 0.14);                       // ancient debris
+        }
         void main() {
           vec4 texel = texture(uAlbedo, vec3(vUv, vLayer));
           if (texel.a < 0.1) discard;
-          outColor = vec4(texel.rgb * vShade, texel.a * uXrayOpacity);
+          vec3 rgb = mix(texel.rgb, oreTint(vOre), 0.72);
+          outColor = vec4(rgb * vShade, texel.a * uXrayOpacity);
         }`,
       uniforms: {
         uAlbedo: { value: textures.albedo },
