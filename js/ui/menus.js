@@ -1462,10 +1462,9 @@ class MarkerSettingsScreen extends OptionsListScreen {
     const o = this.options;
     list.entries = [
       new CategoryRow('Chunk Loading'),
-      new WidgetRow(optToggle(o, 'fastLoadMarkers', 'Fast Chunk Markers'),
-        modSlider(o, 'fastLoadThreshold', 'Fast Chunk Time: ', 5, 200, 1, v => v + ' ms')),
-      new WidgetRow(modSlider(o, 'fastLoadDistance', 'Chunk Marker Range: ', 0, 256, 1, v => v ? v + ' Chunks' : 'Unlimited'),
-        modColor(o, 'fastLoadColor', 'Chunk Marker Color')),
+      new WidgetRow(optToggle(o, 'fastLoadMarkers', 'Loaded Before Markers',
+        'Marks chunks read from the persistent cache green.')),
+      new WidgetRow(modSlider(o, 'fastLoadDistance', 'Chunk Marker Range: ', 0, 256, 1, v => v ? v + ' Chunks' : 'Unlimited')),
       new CategoryRow('Logout Markers'),
       new WidgetRow(modSlider(o, 'fastLoadOpacity', 'Marker Opacity: ', 0.1, 1, 0.05, pct),
         optToggle(o, 'logoutMarkersEnabled', 'Logout Markers')),

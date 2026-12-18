@@ -175,10 +175,6 @@ export class Renderer {
     const fastBox = new THREE.BoxGeometry(16, 1, 16);
     this.fastLoadGeometry = new THREE.EdgesGeometry(fastBox);
     fastBox.dispose();
-    this.fastLoadMaterial = new THREE.LineBasicMaterial({
-      color: this.opts.fastLoadColor ?? 0x00ff00, depthTest: false, depthWrite: false,
-      transparent: true, opacity: this.opts.fastLoadOpacity ?? 0.85, toneMapped: false,
-    });
     this.previousLoadMaterial = new THREE.LineBasicMaterial({
       color: 0x00ff00, depthTest: false, depthWrite: false,
       transparent: true, opacity: this.opts.fastLoadOpacity ?? 0.85, toneMapped: false,
@@ -785,14 +781,13 @@ export class Renderer {
     // when it first came into the world (a new mesh of the same column keeps it): Chunk Fade
     const was = this.columns.get(cx + ',' + cz);
     const measuredLoad = was ? was.loadMs : loadMs;
-    // A quick cache read is not a newly generated fast-load chunk.
-    const wasLoaded = !!previouslyLoaded || !!(was && was.previouslyLoaded);
-    const fastLoad = !wasLoaded && Number.isFinite(measuredLoad) && measuredLoad < (this.opts.fastLoadThreshold ?? 40);
+    // A chunk read from the persistent cache was loaded before.
+    const loadedBefore = !!previouslyLoaded || !!(was && was.previouslyLoaded);
     this.dropColumn(cx, cz);
     const gl = this.gl;
-    const col = { cx, cz, vis: mesh.vis, skyLow: mesh.skyLow, parts: [], byKind: {}, y0: 1e9, y1: -1e9, dist: 0, born: was ? was.born : (this.fadeNow || 0), loadMs: measuredLoad, previouslyLoaded: wasLoaded, fastLoad, fastLoadBox: null };
-    if (wasLoaded || fastLoad) {
-      col.fastLoadBox = new THREE.LineSegments(this.fastLoadGeometry, wasLoaded ? this.previousLoadMaterial : this.fastLoadMaterial);
+    const col = { cx, cz, vis: mesh.vis, skyLow: mesh.skyLow, parts: [], byKind: {}, y0: 1e9, y1: -1e9, dist: 0, born: was ? was.born : (this.fadeNow || 0), loadMs: measuredLoad, previouslyLoaded: loadedBefore, fastLoadBox: null };
+    if (loadedBefore) {
+      col.fastLoadBox = new THREE.LineSegments(this.fastLoadGeometry, this.previousLoadMaterial);
       col.fastLoadBox.position.set(cx * 16 + 8, -63.5, cz * 16 + 8);
       col.fastLoadBox.renderOrder = 1000;
       col.fastLoadBox.frustumCulled = false;
@@ -852,25 +847,22 @@ export class Renderer {
     this.glDirty = true;
   }
   refreshFastLoadMarkers() {
-    this.fastLoadMaterial.color.setHex(this.opts.fastLoadColor ?? 0x00ff00);
-    this.fastLoadMaterial.opacity = this.opts.fastLoadOpacity ?? 0.85;
+    this.previousLoadMaterial.color.setHex(0x00ff00);
     this.previousLoadMaterial.opacity = this.opts.fastLoadOpacity ?? 0.85;
     for (const col of this.columns.values()) {
-      const fastLoad = !col.previouslyLoaded && Number.isFinite(col.loadMs) && col.loadMs < (this.opts.fastLoadThreshold ?? 40);
-      const show = col.previouslyLoaded || fastLoad;
+      const show = col.previouslyLoaded;
       if (show && !col.fastLoadBox) {
-        col.fastLoadBox = new THREE.LineSegments(this.fastLoadGeometry, col.previouslyLoaded ? this.previousLoadMaterial : this.fastLoadMaterial);
+        col.fastLoadBox = new THREE.LineSegments(this.fastLoadGeometry, this.previousLoadMaterial);
         col.fastLoadBox.position.set(col.cx * 16 + 8, -63.5, col.cz * 16 + 8);
         col.fastLoadBox.renderOrder = 1000;
         col.fastLoadBox.frustumCulled = false;
         this.scene.add(col.fastLoadBox);
       } else if (show && col.fastLoadBox) {
-        col.fastLoadBox.material = col.previouslyLoaded ? this.previousLoadMaterial : this.fastLoadMaterial;
+        col.fastLoadBox.material = this.previousLoadMaterial;
       } else if (!show && col.fastLoadBox) {
         this.scene.remove(col.fastLoadBox);
         col.fastLoadBox = null;
       }
-      col.fastLoad = fastLoad;
     }
   }
   /* The one list of indices every chunk mesh is drawn with (mesher.js Buf:

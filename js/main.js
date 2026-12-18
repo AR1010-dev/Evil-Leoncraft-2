@@ -471,8 +471,8 @@ async function boot() {
   const rs = options.get('renderScale');
   const renderer = new Renderer(canvas, textures, Object.assign({}, LOOK, { renderDist: RD, scale: +(params.get('scale') || (rs !== 'auto' ? rs : 1)),
     brightness: options.get('brightness'), clouds: options.get('clouds'),
-    fastLoadMarkers: options.get('fastLoadMarkers'), fastLoadThreshold: options.get('fastLoadThreshold'),
-    fastLoadDistance: options.get('fastLoadDistance'), fastLoadColor: options.get('fastLoadColor'), fastLoadOpacity: options.get('fastLoadOpacity') }));
+    fastLoadMarkers: options.get('fastLoadMarkers'), fastLoadDistance: options.get('fastLoadDistance'),
+    fastLoadOpacity: options.get('fastLoadOpacity') }));
   renderer.tracerRenderer = new TracerRenderer({ scene: renderer.scene, THREE });
   const syncModSettings = () => {
     const get = k => options.get(k);
@@ -495,9 +495,7 @@ async function boot() {
     };
     Object.assign(renderer.opts, {
       fastLoadMarkers: get('fastLoadMarkers') !== false,
-      fastLoadThreshold: get('fastLoadThreshold') ?? 40,
       fastLoadDistance: get('fastLoadDistance') ?? 256,
-      fastLoadColor: get('fastLoadColor') ?? 0x00ff00,
       fastLoadOpacity: get('fastLoadOpacity') ?? 0.85,
       starMotionPreset: get('starMotionPreset') || 'sky-follow',
       xrayEnabled: get('xrayEnabled') === true,

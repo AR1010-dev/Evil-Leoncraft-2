@@ -226,9 +226,7 @@ export const DEFAULT_OPTIONS = {
   fastPlaceAlignmentCorrection: false,
   fastPlaceUpdateInterval: 200,
   fastLoadMarkers: true,
-  fastLoadThreshold: 40, // milliseconds
   fastLoadDistance: 256, // chunks; 0 is unlimited
-  fastLoadColor: 0x00ff00,
   fastLoadOpacity: 0.85,
   logoutMarkersEnabled: true,
   logoutMarkerLabels: true,
