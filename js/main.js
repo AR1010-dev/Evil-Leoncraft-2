@@ -31,7 +31,7 @@ import { setSkin, setSkinPart, setCape, useDefaultSkin } from './render/avatar.j
 import { Packs, resolver, blockTextures, guiSheets, logoArt, skinUrl, colormaps, composedTextures, itemStripFrom } from './ui/pack.js?v=118';
 import { CH, SEA, Y0 } from './world-const.js?v=118';
 import { Gui, Options, lowEndDevice } from './ui/gui.js?v=118';
-import { TitleScreen, PauseScreen, LoadingScreen, DeathScreen, ConfirmScreen, Worlds, setLogoArt, seedFrom, UPDATE } from './ui/menus.js?v=118';
+import { TitleScreen, PauseScreen, LoadingScreen, DeathScreen, ConfirmScreen, Worlds, setLogoArt, seedFrom, UPDATE, EvilleoncraftSettingsScreen } from './ui/menus.js?v=118';
 import { Account } from './net/account.js?v=118';
 import { startLookSync } from './net/looksync.js?v=118';
 import { LoginScreen } from './ui/account.js?v=118';
@@ -1660,6 +1660,16 @@ async function boot() {
   const onKeyDown = e => {
     if (!game || gui.isOpen()) return;
     const a = bindingOf(e.code) || (e.code === 'KeyR' ? 'sprint' : null);
+    if (a === 'clickGui') {
+      e.preventDefault();
+      if (!e.repeat) {
+        wantInv = true;
+        for (const k in game.player.keys) game.player.keys[k] = false;
+        letGo();
+        gui.open(new EvilleoncraftSettingsScreen());
+      }
+      return;
+    }
     if (fHeld && /^Digit[1-9]$/.test(e.code)) { fCombo = true; e.preventDefault(); if (!e.repeat) fKey(+e.code.slice(5)); return; }
     if (a === 'swapOffhand' && !e.code.startsWith('Mouse') && game.mode !== 'spectator') { if (!e.repeat) { fHeld = true; fCombo = false; } e.preventDefault(); return; }
     // F3 opens the debug screen when it is let go, unless a key was pressed with it (F3 + H: advanced tooltips)

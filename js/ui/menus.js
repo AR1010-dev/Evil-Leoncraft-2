@@ -854,39 +854,133 @@ function importSettingsConfig(options, gui) {
   picker.click();
 }
 
-export class EvilleoncraftSettingsScreen extends OptionsListScreen {
-  constructor() { super('Evilleoncraft Settings'); }
-  rows(list) {
-    const g = this.gui;
-    const open = Screen => new Button(0, 0, 150, 20, Screen.label + '...', () => g.open(new Screen()));
-    list.entries = [
-      new CategoryRow('Player & World Visuals'),
-      new WidgetRow(open(PlayerVisualSettingsScreen), open(MarkerSettingsScreen)),
-      new WidgetRow(open(TracerSettingsScreen), open(AntiBlindSettingsScreen)),
-      new CategoryRow('Blocks & Items'),
-      new WidgetRow(open(BlockHighlightSettingsScreen), open(XraySettingsScreen)),
-      new WidgetRow(open(ItemMapSettingsScreen), open(ChamsSettingsScreen)),
-      new CategoryRow('Appearance'),
-      new WidgetRow(new Button(0, 0, 150, 20, 'Minimap Settings...', () => g.open(new MinimapSettingsScreen())), new Button(0, 0, 150, 20, 'Lighting...', () => g.open(new ModLightingSettingsScreen()))),
-      new WidgetRow(new Button(0, 0, 310, 20, 'Star Motion...', () => g.open(new StarMotionSettingsScreen()))),
-      new WidgetRow(open(ViewModelSettingsScreen), optToggle(this.options, 'viewModelEnabled', 'Enable View Model')),
-      new CategoryRow('Inventory Automation'),
-      new WidgetRow(open(AutoArmorSettingsScreen), open(AutoOffhandSettingsScreen)),
-      new WidgetRow(new Button(0, 0, 310, 20, 'Rapid Placement (FastPlace)...', () => g.open(new FastPlaceSettingsScreen()))),
-      new CategoryRow('Gameplay'),
-      new WidgetRow(new Button(0, 0, 150, 20, 'Auto Attack Settings...', () => g.open(new AutoAttackSettingsScreen())),
-        optToggle(this.options, 'autoTargetEnabled', 'Enable Auto Attack',
-          'Aims and attacks selected targets in offline and multiplayer worlds.')),
-      new WidgetRow(optToggle(this.options, 'singleplayerNoKnockback', 'No Knockback (Singleplayer)',
-        'Prevents knockback only in offline single-player worlds. Has no effect in multiplayer.')),
-      new CategoryRow('Controls'),
-      new WidgetRow(new Button(0, 0, 310, 20, 'Module Key Binds...', () => g.open(new KeyBindsScreen()))),
-      new CategoryRow('Configs'),
-      new WidgetRow(
-        new Button(0, 0, 150, 20, 'Export Config', () => exportSettingsConfig(this.options)),
-        new Button(0, 0, 150, 20, 'Import Config', () => importSettingsConfig(this.options, g)),
-      ),
+class ClickGuiCategoryButton extends Button {
+  constructor(x, y, w, h, label, selected, onPress) {
+    super(x, y, w, h, label, onPress);
+    this.selected = selected;
+  }
+  draw(g) {
+    const hover = this.hovered && this.active;
+    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, this.selected ? 0xFF303030 : hover ? 0xFF252525 : 0xC0171717);
+    if (this.selected) g.fill(this.x, this.y, this.x + 2, this.y + this.h, 0xFF00BFFF);
+    g.text(this.message, this.x + 8, this.y + 6, this.selected ? WHITE : hover ? HOVER_YELLOW : GREY);
+  }
+}
+
+class ClickGuiModuleButton extends Button {
+  constructor(x, y, w, h, label, onPress) {
+    super(x, y, w, h, label, onPress);
+    this.active = !!onPress;
+  }
+  draw(g) {
+    const hover = this.hovered && this.active;
+    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, !this.active ? 0xFF181818 : hover ? 0xFF353535 : 0xFF202020);
+    g.fill(this.x, this.y + this.h - 1, this.x + this.w, this.y + this.h, 0xFF0A0A0A);
+    g.text(this.message, this.x + 6, this.y + 6, !this.active ? GREY : hover ? HOVER_YELLOW : WHITE);
+    if (this.active) g.text('>', this.x + this.w - 14, this.y + 6, hover ? HOVER_YELLOW : GREY);
+  }
+}
+
+class ClickGuiToggle extends CycleButton {
+  constructor(x, y, key, options) {
+    super(x, y, 40, 20, '', {
+      values: [false, true], value: options.get(key) === true,
+      format: onOff, valueOnly: true, onChange: value => options.set(key, value),
+    });
+  }
+  draw(g) {
+    const on = this.value;
+    const hover = this.hovered && this.active;
+    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, hover ? 0xFF353535 : 0xFF202020);
+    g.fill(this.x + 2, this.y + 2, this.x + this.w - 2, this.y + this.h - 2, on ? 0xFF00A8CC : 0xFF4A4A4A);
+    g.boxText(on ? 'ON' : 'OFF', this.x + 2, this.y, this.x + this.w - 2, this.y + this.h, on ? WHITE : GREY);
+  }
+}
+
+export class EvilleoncraftSettingsScreen extends Screen {
+  constructor() {
+    super('Evilleoncraft Settings');
+    this.category = 'Visuals';
+    this.openedAt = performance.now();
+    this.animates = true;
+  }
+  init() {
+    const g = this.gui, W = this.width, H = this.height, o = this.options;
+    const categories = [
+      ['Visuals', [
+        ['Player Visual', PlayerVisualSettingsScreen, 'playerOutlineEnabled'],
+        ['Markers', MarkerSettingsScreen, 'fastLoadMarkers'],
+        ['Tracer', TracerSettingsScreen, 'tracerEnabled'],
+        ['Anti-Blind', AntiBlindSettingsScreen, 'antiBlindEnabled'],
+      ]],
+      ['Blocks', [
+        ['Block Highlights', BlockHighlightSettingsScreen, 'blockHighlightsEnabled'],
+        ['X-Ray', XraySettingsScreen, 'xrayEnabled'],
+        ['Item & Map', ItemMapSettingsScreen, null],
+        ['Chams', ChamsSettingsScreen, 'chamsEnabled'],
+      ]],
+      ['Appearance', [
+        ['Minimap', MinimapSettingsScreen, 'minimap'],
+        ['Lighting', ModLightingSettingsScreen, null],
+        ['Star Motion', StarMotionSettingsScreen, null],
+        ['View Model', ViewModelSettingsScreen, 'viewModelEnabled'],
+      ]],
+      ['Automation', [
+        ['Auto Armor', AutoArmorSettingsScreen, 'autoArmorEnabled'],
+        ['Auto Offhand', AutoOffhandSettingsScreen, 'autoOffhandEnabled'],
+        ['Fast Place', FastPlaceSettingsScreen, 'fastPlaceEnabled'],
+      ]],
+      ['Gameplay', [
+        ['Auto Attack', AutoAttackSettingsScreen, 'autoTargetEnabled'],
+        ['No Knockback', null, 'singleplayerNoKnockback'],
+      ]],
+      ['Controls', [
+        ['Module Key Binds', KeyBindsScreen, null],
+      ]],
+      ['Configs', [
+        ['Export Config', null, null],
+        ['Import Config', null, null],
+      ]],
     ];
+    for (let i = 0; i < categories.length; i++) {
+      const [name] = categories[i];
+      this.add(new ClickGuiCategoryButton(6, 36 + i * 24, 86, 20, name, this.category === name, () => {
+        this.category = name;
+        g._initScreen(this);
+      }));
+    }
+    const chosen = categories.find(([name]) => name === this.category) || categories[0];
+    const modules = chosen[1];
+    for (let i = 0; i < modules.length; i++) {
+      const [label, Screen, key] = modules[i];
+      const y = 58 + i * 24;
+      const open = Screen ? () => g.open(new Screen()) : label === 'Export Config' ? () => exportSettingsConfig(o)
+        : label === 'Import Config' ? () => importSettingsConfig(o, g) : null;
+      this.add(new ClickGuiModuleButton(96, y, key ? 174 : 218, 20, label, open));
+      if (key) this.add(new ClickGuiToggle(272, y, key, o));
+    }
+    this.add(new Button(W / 2 - 100, H - 28, 200, 20, 'Done', () => g.back()));
+  }
+  render(g, mx, my, dt) {
+    const W = this.width, H = this.height;
+    const elapsed = Math.max(0, performance.now() - this.openedAt);
+    const progress = Math.min(1, elapsed / 260);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const scale = 0.82 + eased * 0.18;
+    const alpha = eased;
+    if (progress >= 1) this.animates = false;
+    g.ctx.save();
+    g.ctx.globalAlpha = alpha;
+    g.ctx.translate(W / 2, H / 2);
+    g.ctx.scale(scale, scale);
+    g.ctx.translate(-W / 2, -H / 2);
+    g.fill(5, 34, 91, H - 66, 0xD0000000);
+    g.fill(96, 34, W - 102, H - 66, 0xE0000000);
+    g.fill(96, 34, W - 102, 2, 0xFF00BFFF);
+    g.centered(this.title, W / 2, 12, WHITE);
+    g.text(this.category, 104, 42, WHITE);
+    super.render(g, mx, my, dt);
+    g.ctx.restore();
   }
 }
 
@@ -1634,6 +1728,7 @@ const BINDS = [
     ['modMinimap', 'Toggle Minimap'], ['modPlayerOutline', 'Toggle Player Outline'], ['modPlayerTags', 'Toggle Player Tags'],
     ['modBlockHighlights', 'Toggle Block Highlights'], ['modDropHighlights', 'Toggle Drop Highlights'], ['modChunkMarkers', 'Toggle Chunk Markers'],
     ['modXray', 'Toggle X-Ray'], ['modChams', 'Toggle Chams'], ['modAutoTarget', 'Toggle Auto Attack'],
+    ['clickGui', 'Open Evilleoncraft ClickGUI'],
   ]],
 ];
 

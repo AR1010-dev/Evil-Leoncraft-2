@@ -66,6 +66,7 @@ export const DEFAULT_KEYS = {
   hideGui: 'F1', debug: 'F3', advancements: 'KeyL',
   modMinimap: null, modPlayerOutline: null, modPlayerTags: null,
   modBlockHighlights: null, modDropHighlights: null, modChunkMarkers: null, modXray: null, modChams: null, modAutoOffhand: null, modAutoTarget: null,
+  clickGui: 'KeyR',
 };
 
 // a second key for any action (the Key Binds screen's second column): G breaks and H places, as the mouse's buttons do
