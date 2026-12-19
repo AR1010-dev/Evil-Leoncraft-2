@@ -854,49 +854,6 @@ function importSettingsConfig(options, gui) {
   picker.click();
 }
 
-class ClickGuiCategoryButton extends Button {
-  constructor(x, y, w, h, label, selected, onPress) {
-    super(x, y, w, h, label, onPress);
-    this.selected = selected;
-  }
-  draw(g) {
-    const hover = this.hovered && this.active;
-    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, this.selected ? 0xFF303030 : hover ? 0xFF252525 : 0xC0171717);
-    if (this.selected) g.fill(this.x, this.y, this.x + 2, this.y + this.h, 0xFF00BFFF);
-    g.text(this.message, this.x + 8, this.y + 6, this.selected ? WHITE : hover ? HOVER_YELLOW : GREY);
-  }
-}
-
-class ClickGuiModuleButton extends Button {
-  constructor(x, y, w, h, label, onPress) {
-    super(x, y, w, h, label, onPress);
-    this.active = !!onPress;
-  }
-  draw(g) {
-    const hover = this.hovered && this.active;
-    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, !this.active ? 0xFF181818 : hover ? 0xFF353535 : 0xFF202020);
-    g.fill(this.x, this.y + this.h - 1, this.x + this.w, this.y + this.h, 0xFF0A0A0A);
-    g.text(this.message, this.x + 6, this.y + 6, !this.active ? GREY : hover ? HOVER_YELLOW : WHITE);
-    if (this.active) g.text('>', this.x + this.w - 14, this.y + 6, hover ? HOVER_YELLOW : GREY);
-  }
-}
-
-class ClickGuiToggle extends CycleButton {
-  constructor(x, y, key, options) {
-    super(x, y, 40, 20, '', {
-      values: [false, true], value: options.get(key) === true,
-      format: onOff, valueOnly: true, onChange: value => options.set(key, value),
-    });
-  }
-  draw(g) {
-    const on = this.value;
-    const hover = this.hovered && this.active;
-    g.fill(this.x, this.y, this.x + this.w, this.y + this.h, hover ? 0xFF353535 : 0xFF202020);
-    g.fill(this.x + 2, this.y + 2, this.x + this.w - 2, this.y + this.h - 2, on ? 0xFF00A8CC : 0xFF4A4A4A);
-    g.boxText(on ? 'ON' : 'OFF', this.x + 2, this.y, this.x + this.w - 2, this.y + this.h, on ? WHITE : GREY);
-  }
-}
-
 export class EvilleoncraftSettingsScreen extends Screen {
   constructor() {
     super('Evilleoncraft Settings');
@@ -943,22 +900,27 @@ export class EvilleoncraftSettingsScreen extends Screen {
         ['Import Config', null, null],
       ]],
     ];
+    const top = 48, gap = 4, tabW = Math.floor((W - 12 - gap * (categories.length - 1)) / categories.length);
     for (let i = 0; i < categories.length; i++) {
-      const [name] = categories[i];
-      this.add(new ClickGuiCategoryButton(6, 36 + i * 24, 86, 20, name, this.category === name, () => {
+      const [name] = categories[i], x = 6 + i * (tabW + gap);
+      const tab = this.add(new Button(x, top, tabW, 22, name, () => {
         this.category = name;
         g._initScreen(this);
       }));
+      tab.active = true;
     }
     const chosen = categories.find(([name]) => name === this.category) || categories[0];
-    const modules = chosen[1];
+    const modules = chosen[1], panelX = 6, panelW = W - 12, moduleH = 24;
     for (let i = 0; i < modules.length; i++) {
-      const [label, Screen, key] = modules[i];
-      const y = 58 + i * 24;
+      const [label, Screen, key] = modules[i], y = top + 30 + i * (moduleH + 4);
       const open = Screen ? () => g.open(new Screen()) : label === 'Export Config' ? () => exportSettingsConfig(o)
         : label === 'Import Config' ? () => importSettingsConfig(o, g) : null;
-      this.add(new ClickGuiModuleButton(96, y, key ? 174 : 218, 20, label, open));
-      if (key) this.add(new ClickGuiToggle(272, y, key, o));
+      const module = this.add(new Button(panelX, y, panelW - (key ? 58 : 0), moduleH, label, open));
+      module.active = !!open;
+      if (key) this.add(new CycleButton(panelX + panelW - 54, y + 2, 54, 20, '', {
+        values: [false, true], value: o.get(key) === true, format: onOff, valueOnly: true,
+        onChange: value => o.set(key, value),
+      }));
     }
     this.add(new Button(W / 2 - 100, H - 28, 200, 20, 'Done', () => g.back()));
   }
@@ -975,11 +937,10 @@ export class EvilleoncraftSettingsScreen extends Screen {
     g.ctx.translate(W / 2, H / 2);
     g.ctx.scale(scale, scale);
     g.ctx.translate(-W / 2, -H / 2);
-    g.fill(5, 34, 91, H - 66, 0xD0000000);
-    g.fill(96, 34, W - 102, H - 66, 0xE0000000);
-    g.fill(96, 34, W - 102, 2, 0xFF00BFFF);
+    g.fill(5, 34, W - 5, H - 66, 0xE0000000);
+    g.fill(5, 34, W - 5, 36, 0xFF00BFFF);
     g.centered(this.title, W / 2, 12, WHITE);
-    g.text(this.category, 104, 42, WHITE);
+    g.text(this.category, 8, 78, WHITE);
     super.render(g, mx, my, dt);
     g.ctx.restore();
   }
