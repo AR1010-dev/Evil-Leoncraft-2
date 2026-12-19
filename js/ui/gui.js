@@ -67,6 +67,7 @@ export const DEFAULT_KEYS = {
   modMinimap: null, modPlayerOutline: null, modPlayerTags: null,
   modBlockHighlights: null, modDropHighlights: null, modChunkMarkers: null, modXray: null, modChams: null, modAutoOffhand: null, modAutoTarget: null,
   clickGui: 'KeyR',
+  freeCam: 'KeyV',
 };
 
 // a second key for any action (the Key Binds screen's second column): G breaks and H places, as the mouse's buttons do
@@ -143,6 +144,9 @@ export const DEFAULT_OPTIONS = {
   playerOutlineColor: 0x00ff00,
   playerOutlineWidth: 3,
   playerOutlineDistance: 0, // blocks; 0 is unlimited while position data is available
+  mobEspEnabled: false,
+  mobEspDistance: 64,
+  mobEspHealthBars: true,
   playerTagsEnabled: true,
   playerTagDistance: 64,
   playerTagHealth: true,

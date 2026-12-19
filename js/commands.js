@@ -19,11 +19,18 @@ const THREE = window.THREE;
 const REG = new Map();
 const OBJECT_HERE = new WeakMap();
 const OBJECT_HERE_DISABLED = new WeakSet();
+const MOB_ESP = new WeakMap();
 const OBJECT_HERE_TARGET = new THREE.Vector3();
 const OBJECT_HERE_RENDER_ORDER = 1e9;
 const OBJECT_HERE_EDGES = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
 const OBJECT_HERE_CORNERS = [[-0.4, -1, -0.4], [0.4, -1, -0.4], [0.4, -1, 0.4], [-0.4, -1, 0.4], [-0.4, 1, -0.4], [0.4, 1, -0.4], [0.4, 1, 0.4], [-0.4, 1, 0.4]];
 const OBJECT_HERE_EDGE_POINTS = OBJECT_HERE_EDGES.flatMap(([a, b]) => [...OBJECT_HERE_CORNERS[a], ...OBJECT_HERE_CORNERS[b]]);
+const MOB_ESP_BOX_EDGES = OBJECT_HERE_EDGES;
+const MOB_ESP_BOX_CORNERS = OBJECT_HERE_CORNERS;
+const MOB_ESP_BOX_POINT_COUNT = MOB_ESP_BOX_EDGES.length * 6;
+const MOB_ESP_BAR_EDGES = [[0, 1], [1, 2], [2, 3], [3, 0]];
+const MOB_ESP_BAR_CORNERS = [[-0.5, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [-0.5, 1, 0]];
+const MOB_ESP_BAR_POINT_COUNT = MOB_ESP_BAR_EDGES.length * 6;
 function disposeObjectHere(renderer, marker) {
   marker.scene.remove(marker.type === 'entities' ? marker.lines : marker.group);
   marker.geometry.dispose();
@@ -51,6 +58,73 @@ function setEntityMarker(positions, index, x, y, z) {
     positions[offset + i + 1] = y + OBJECT_HERE_EDGE_POINTS[i + 1];
     positions[offset + i + 2] = z + OBJECT_HERE_EDGE_POINTS[i + 2];
   }
+}
+function disposeMobEsp(renderer, marker) {
+    marker.scene.remove(marker.boxes);
+    marker.scene.remove(marker.health);
+    marker.scene.remove(marker.healthFill);
+    marker.boxGeometry.dispose(); marker.boxMaterial.dispose();
+    marker.healthGeometry.dispose(); marker.healthMaterial.dispose();
+    marker.healthFillGeometry.dispose(); marker.healthFillMaterial.dispose();
+  }
+  function mobEspMarker(renderer, capacity) {
+    const scene = renderer.trans || renderer.scene;
+    const make = (count, color, pointCount) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, count) * pointCount), 3).setUsage(THREE.DynamicDrawUsage));
+      geometry.setDrawRange(0, 0);
+      const material = new THREE.LineBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+      const lines = new THREE.LineSegments(geometry, material);
+      lines.frustumCulled = false; lines.renderOrder = OBJECT_HERE_RENDER_ORDER;
+      scene.add(lines);
+      return { geometry, material, lines };
+    };
+    const box = make(Math.max(1, capacity), 0xff2020, MOB_ESP_BOX_POINT_COUNT);
+    const health = make(Math.max(1, capacity), 0x888888, MOB_ESP_BAR_POINT_COUNT);
+    const fill = make(Math.max(1, capacity), 0x55ff55, MOB_ESP_BAR_POINT_COUNT);
+    return {
+      type: 'mobs', scene, boxes: box.lines, boxGeometry: box.geometry, boxMaterial: box.material,
+      health: health.lines, healthGeometry: health.geometry, healthMaterial: health.material,
+      healthFill: fill.lines, healthFillGeometry: fill.geometry, healthFillMaterial: fill.material,
+    };
+  }
+  function growMobEsp(renderer, marker, capacity) {
+    const resize = (old, points) => {
+      old.dispose();
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(capacity * points), 3).setUsage(THREE.DynamicDrawUsage));
+      geometry.setDrawRange(0, 0);
+      return geometry;
+    };
+    marker.boxGeometry = resize(marker.boxGeometry, MOB_ESP_BOX_POINT_COUNT);
+    marker.healthGeometry = resize(marker.healthGeometry, MOB_ESP_BAR_POINT_COUNT);
+    marker.healthFillGeometry = resize(marker.healthFillGeometry, MOB_ESP_BAR_POINT_COUNT);
+    marker.boxes.geometry = marker.boxGeometry;
+    marker.health.geometry = marker.healthGeometry;
+    marker.healthFill.geometry = marker.healthFillGeometry;
+  }
+  function setMobEspBox(positions, index, x, y, z, width, height) {
+    const offset = index * MOB_ESP_BOX_POINT_COUNT, hw = width * 0.5;
+    const corners = [
+      [x - hw, y, z - hw], [x + hw, y, z - hw], [x + hw, y, z + hw], [x - hw, y, z + hw],
+      [x - hw, y + height, z - hw], [x + hw, y + height, z - hw], [x + hw, y + height, z + hw], [x - hw, y + height, z + hw],
+    ];
+    let p = offset;
+    for (const [a, b] of MOB_ESP_BOX_EDGES) {
+      const from = corners[a], to = corners[b];
+      positions[p++] = from[0]; positions[p++] = from[1]; positions[p++] = from[2];
+      positions[p++] = to[0]; positions[p++] = to[1]; positions[p++] = to[2];
+    }
+  }
+  function setMobEspBar(positions, index, x, y, z, width, height) {
+    const offset = index * MOB_ESP_BAR_POINT_COUNT, hw = width * 0.5;
+    const corners = [[x - hw, y, z], [x + hw, y, z], [x + hw, y + height, z], [x - hw, y + height, z]];
+    let p = offset;
+    for (const [a, b] of MOB_ESP_BAR_EDGES) {
+      const from = corners[a], to = corners[b];
+      positions[p++] = from[0]; positions[p++] = from[1]; positions[p++] = from[2];
+      positions[p++] = to[0]; positions[p++] = to[1]; positions[p++] = to[2];
+    }
 }
 function occludedByWallOrFluid(world, from, to) {
   let x = Math.floor(from.x), y = Math.floor(from.y), z = Math.floor(from.z);
@@ -124,6 +198,51 @@ export function updateObjectHere(renderer, entities, enabled = false, world = nu
   }
   marker.geometry.setDrawRange(0, count * OBJECT_HERE_EDGE_POINTS.length / 3);
   marker.geometry.attributes.position.needsUpdate = true;
+}
+export function updateMobEsp(renderer, entities, enabled = false, world = null, maxDistance = 64, healthBars = true) {
+  let marker = MOB_ESP.get(renderer);
+  if (!enabled || !entities) {
+    if (marker) { disposeMobEsp(renderer, marker); MOB_ESP.delete(renderer); }
+    return;
+  }
+  const list = entities.list || [];
+  const player = entities.player;
+  const candidates = [];
+  for (const entity of list) {
+    if (entity === player || entity.isPlayer || entity.removed || entity.dead || !entity.pos ||
+      !Number.isFinite(entity.health) || !Number.isFinite(entity.maxHealth) || entity.maxHealth <= 0 ||
+      !Number.isFinite(entity.h) || entity.h <= 0) continue;
+    candidates.push(entity);
+  }
+  if (!marker) {
+    marker = mobEspMarker(renderer, candidates.length);
+    MOB_ESP.set(renderer, marker);
+  }
+  const capacity = marker.boxGeometry.attributes.position.array.length / MOB_ESP_BOX_POINT_COUNT;
+  if (candidates.length > capacity) growMobEsp(renderer, marker, Math.max(candidates.length, capacity * 2));
+  const boxPositions = marker.boxGeometry.attributes.position.array;
+  const healthPositions = marker.healthGeometry.attributes.position.array;
+  const fillPositions = marker.healthFillGeometry.attributes.position.array;
+  const camera = renderer.camera && renderer.camera.position;
+  const range2 = Math.max(0, maxDistance) ** 2;
+  let count = 0, healthCount = 0, fillCount = 0;
+  for (const entity of candidates) {
+    const pos = entity.pos, h = entity.h, width = Number.isFinite(entity.hw) ? entity.hw * 2 : (Number.isFinite(entity.w) ? entity.w : 0.6);
+    if (camera && (pos.x - camera.x) ** 2 + (pos.y + h * 0.5 - camera.y) ** 2 + (pos.z - camera.z) ** 2 > range2) continue;
+    const x = pos.x, y = pos.y, z = pos.z;
+    setMobEspBox(boxPositions, count++, x, y, z, width, h);
+    if (!healthBars) continue;
+    const barX = x + width * 0.5 + 0.24, barY = y, barZ = z;
+    setMobEspBar(healthPositions, healthCount++, barX, barY, barZ, 0.08, h);
+    const ratio = Math.max(0, Math.min(1, entity.health / entity.maxHealth));
+    setMobEspBar(fillPositions, fillCount++, barX, barY, barZ, 0.08, h * ratio);
+  }
+  marker.boxGeometry.setDrawRange(0, count * MOB_ESP_BOX_POINT_COUNT / 3);
+  marker.healthGeometry.setDrawRange(0, healthCount * MOB_ESP_BAR_POINT_COUNT / 3);
+  marker.healthFillGeometry.setDrawRange(0, fillCount * MOB_ESP_BAR_POINT_COUNT / 3);
+  marker.boxGeometry.attributes.position.needsUpdate = true;
+  marker.healthGeometry.attributes.position.needsUpdate = true;
+  marker.healthFillGeometry.attributes.position.needsUpdate = true;
 }
 export function register(name, def) { REG.set(name, def); for (const a of def.aliases || []) REG.set(a, def); }
 export function commandNames() { return [...new Set([...REG.keys()])].sort(); }

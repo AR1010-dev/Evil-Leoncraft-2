@@ -909,6 +909,7 @@ export class EvilleoncraftSettingsScreen extends Screen {
     const categories = [
       ['Visuals', [
         ['Player Visual', PlayerVisualSettingsScreen, 'playerOutlineEnabled'],
+        ['Mob ESP', MobEspSettingsScreen, 'mobEspEnabled'],
         ['Markers', MarkerSettingsScreen, 'fastLoadMarkers'],
         ['Tracer', TracerSettingsScreen, 'tracerEnabled'],
         ['Anti-Blind', AntiBlindSettingsScreen, 'antiBlindEnabled'],
@@ -981,6 +982,20 @@ export class EvilleoncraftSettingsScreen extends Screen {
     g.text(this.category, 104, 42, WHITE);
     super.render(g, mx, my, dt);
     g.ctx.restore();
+  }
+}
+
+class MobEspSettingsScreen extends OptionsListScreen {
+  static label = 'Mob ESP';
+  constructor() { super('Mob ESP'); }
+  rows(list) {
+    const o = this.options;
+    list.entries = [
+      new CategoryRow('Mob Boxes'),
+      new WidgetRow(optToggle(o, 'mobEspEnabled', 'Enable Mob ESP'),
+        optToggle(o, 'mobEspHealthBars', 'Show Health Bars')),
+      new WidgetRow(modSlider(o, 'mobEspDistance', 'Max Distance: ', 8, 256, 4, v => Math.round(v) + ' blocks')),
+    ];
   }
 }
 
@@ -1729,6 +1744,7 @@ const BINDS = [
     ['modBlockHighlights', 'Toggle Block Highlights'], ['modDropHighlights', 'Toggle Drop Highlights'], ['modChunkMarkers', 'Toggle Chunk Markers'],
     ['modXray', 'Toggle X-Ray'], ['modChams', 'Toggle Chams'], ['modAutoTarget', 'Toggle Auto Attack'],
     ['clickGui', 'Open Evilleoncraft ClickGUI'],
+    ['freeCam', 'Toggle Freecam'],
   ]],
 ];
 

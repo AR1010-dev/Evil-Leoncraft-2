@@ -45,7 +45,7 @@ import { MAPS, isFilledMap } from './maps.js?v=118';
 import { Save } from './save.js?v=118';
 import { CHAMS_STYLE_NAMES } from './render/chams-styles.js?v=118';
 import { Chat, ChatScreen } from './ui/chat.js?v=118';
-import { displayName, setItemNames, register, gameRule, execute, updateObjectHere } from './commands.js?v=118';
+import { displayName, setItemNames, register, gameRule, execute, updateObjectHere, updateMobEsp } from './commands.js?v=118';
 import { applyModeRules, ModeKeys } from './modes.js?v=118';
 import { Particles } from './render/particles.js?v=118';
 import { DRAW, setItemLayers, ITEMS, itemId, displayName as itemDisplay, itemName } from './items.js?v=118';
@@ -1097,6 +1097,8 @@ async function boot() {
       autoArmor: new AutoArmor(options),
       autoOffhand: new AutoOffhand(options),
       autoAttack: new AutoAttack(options),
+      freeCam: { active: false, pos: new THREE.Vector3(), anchor: new THREE.Vector3(), yaw: 0, pitch: 0,
+        keys: new Set(), forward: new THREE.Vector3(), right: new THREE.Vector3(), move: new THREE.Vector3() },
       // your /sethome homes in this world (commands.js; on a server the server keeps them)
       homes: st && st.homes && typeof st.homes === 'object' && !Array.isArray(st.homes) ? st.homes : {} };
     // FOV, FOV Effects and View Bobbing as set in Options, from the first frame
@@ -1620,6 +1622,7 @@ async function boot() {
     userUnlocked = !letGoOurselves;
     letGoOurselves = false;
     zoomHeld = false;
+    if (game && game.freeCam) game.freeCam.keys.clear();
     for (const k in game ? game.player.keys : {}) game.player.keys[k] = false;
     if (game && game.inter) { game.inter.up(0); game.inter.up(2); }
     keyButtons.clear(); fHeld = false;
@@ -1632,6 +1635,11 @@ async function boot() {
     if (!locked() || !game) return;
     const s = options.get('sensitivity'), f = s * 0.6 + 0.2, k = f * f * f * 8 * 0.15 * Math.PI / 180 * zoomF;
     const inv = options.get('invertY') ? -1 : 1;
+    if (game.freeCam.active) {
+      game.freeCam.yaw -= e.movementX * k;
+      game.freeCam.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, game.freeCam.pitch - e.movementY * k * inv));
+      return;
+    }
     game.player.yaw -= e.movementX * k;
     game.player.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, game.player.pitch - e.movementY * k * inv));
   });
@@ -1667,6 +1675,21 @@ async function boot() {
         for (const k in game.player.keys) game.player.keys[k] = false;
         letGo();
         gui.open(new EvilleoncraftSettingsScreen());
+      }
+      return;
+    }
+    if (a === 'freeCam') {
+      e.preventDefault();
+      if (!e.repeat) {
+        const fc = game.freeCam;
+        fc.active = !fc.active;
+        fc.keys.clear();
+        if (fc.active) {
+          fc.anchor.copy(game.player.pos);
+          fc.pos.copy(game.player.view(0).eye);
+          fc.yaw = game.player.yaw;
+          fc.pitch = game.player.pitch;
+        }
       }
       return;
     }
@@ -1719,6 +1742,11 @@ async function boot() {
       return;
     }
     if (!locked()) return;
+    if (game.freeCam.active && MOVE[a]) {
+      game.freeCam.keys.add(MOVE[a]);
+      e.preventDefault();
+      return;
+    }
     const modOption = MOD_TOGGLES[a];
     if (modOption) {
       if (!e.repeat) options.set(modOption, !options.get(modOption));
@@ -1766,6 +1794,10 @@ async function boot() {
     if (fHeld && bindingOf(e.code) === 'swapOffhand') { fHeld = false; if (!fCombo && !gui.isOpen() && game.mode !== 'spectator') { const inv = game.inv, t = inv.slots[inv.selected]; inv.slots[inv.selected] = inv.offhand; inv.offhand = t; inv.changed(); } return; }
     if (keyButtons.has(e.code)) { const b = keyButtons.get(e.code); keyButtons.delete(e.code); if (game.inter) game.inter.up(b); }
     const a = bindingOf(e.code) || (e.code === 'KeyR' ? 'sprint' : null);
+    if (game.freeCam.active && MOVE[a]) {
+      game.freeCam.keys.delete(MOVE[a]);
+      return;
+    }
     if (a === 'debug' || e.code === 'F3') { if (f3Held && !f3Combo && !gui.isOpen()) { showDebug = !showDebug; if (!showDebug && hud) hud.setDebug(null); } f3Held = false; modeKeys.release(); return; }
     if (a && MOVE[a]) game.player.setKey(MOVE[a], false);
   };
@@ -1907,8 +1939,30 @@ async function boot() {
     while (acc >= 0.05) {
       acc -= 0.05;
       const tick0 = performance.now();      // (F3's server line: how long a tick takes, on average)
+      if (g.freeCam.active) {
+        const fc = g.freeCam, keys = fc.keys;
+        const cp = Math.cos(fc.pitch), cy = Math.cos(fc.yaw), sy = Math.sin(fc.yaw);
+        fc.forward.set(-sy * cp, Math.sin(fc.pitch), -cy * cp);
+        fc.right.set(cy, 0, -sy);
+        fc.move.set(0, 0, 0);
+        if (keys.has('w')) fc.move.add(fc.forward);
+        if (keys.has('s')) fc.move.sub(fc.forward);
+        if (keys.has('d')) fc.move.add(fc.right);
+        if (keys.has('a')) fc.move.sub(fc.right);
+        if (keys.has(' ')) fc.move.y += 1;
+        if (keys.has('shift')) fc.move.y -= 1;
+        if (fc.move.lengthSq() > 1) fc.move.normalize();
+        const speed = keys.has('control') ? 2.2 : keys.has('shift') ? 0.16 : 0.55;
+        fc.pos.addScaledVector(fc.move, speed);
+      }
       // riding: the keys go to the vehicle instead (js/entities)
       if (!(g.entities && g.entities.rideTick())) player.tick();
+      if (g.freeCam.active) {
+        player.pos.copy(g.freeCam.anchor);
+        player.prev.copy(g.freeCam.anchor);
+        player.vel.set(0, 0, 0);
+        player.fallDistance = 0;
+      }
       fluids.step();
       g.sim.tick();
       inter.tick();
@@ -1920,6 +1974,8 @@ async function boot() {
         g.entities.tick();
         if (objectHereTick++ % 5 === 0) {
           updateObjectHere(renderer, g.entities, true, world, g.net && g.net.players && g.net.players.list, DIMS[g.dim].code);
+          updateMobEsp(renderer, g.entities, options.get('mobEspEnabled') === true, world,
+            options.get('mobEspDistance') ?? 64, options.get('mobEspHealthBars') !== false);
         }
       }
       g.realms.tick();
@@ -1973,12 +2029,16 @@ async function boot() {
       g.tickMs = (g.tickMs || 0) * 0.95 + (performance.now() - tick0) * 0.05;
     }
     const alpha = acc / 0.05;
-    world.update(player.pos.x, player.pos.z);
+    world.update(g.freeCam.active ? g.freeCam.pos.x : player.pos.x, g.freeCam.active ? g.freeCam.pos.z : player.pos.z);
     world.flush();
     if (world.quick) world.quick.frame();
-    const v = player.view(alpha);
+    let v = player.view(alpha);
+    if (g.freeCam.active) {
+      const fc = g.freeCam;
+      v = { eye: fc.pos, feet: fc.pos, fov: v.fov, handBob: 0 };
+    }
     // (the outline from the eyes as the game's frame pick has them: between the ticks, at the pose's own height, no view bob)
-    inter.look(player.pickEye ? player.pickEye(alpha) : v.eye);
+    inter.look(g.freeCam.active ? v.eye : (player.pickEye ? player.pickEye(alpha) : v.eye));
     g.hands.alpha = alpha;
     g.drops.update(dt, alpha, player, renderer.camera);
     if (g.details) g.details.update();
@@ -2050,17 +2110,22 @@ async function boot() {
         tracerFrame.lockedOnId = options.get('tracerLockOn') === true ? inter.entityTarget : null;
       }
       renderer.render({
-        time: (g.time + alpha) / 20, sunDir, moonDir, feet: v.feet, eye: v.eye, yaw: player.yaw, pitch: player.pitch,
+        time: (g.time + alpha) / 20, sunDir, moonDir, feet: v.feet, eye: v.eye,
+        yaw: g.freeCam.active ? g.freeCam.yaw : player.yaw,
+        pitch: g.freeCam.active ? g.freeCam.pitch : player.pitch,
         fov: v.fov * (g.entities ? g.entities.combat.fovScale(alpha) : 1) * zoomF, eyeInWater: FLUID[eyeBlock] === 1 || player.eyeInWater, skyAtEye: skyAt(world, v.eye),
-        moonPhase: Math.floor(g.time / 24000) % 8, trample: onGrass ? 1 : 0, showHand: !gui.hideHud && !scoped && g.mode !== 'spectator' && !g.noHand, bob: g.hands.handBob(v.handBob),
-        waterTint: tintAt(world, v.eye), player, alpha, effects: survival.effects,
+        moonPhase: Math.floor(g.time / 24000) % 8, trample: onGrass ? 1 : 0,
+        showHand: !g.freeCam.active && !gui.hideHud && !scoped && g.mode !== 'spectator' && !g.noHand,
+        bob: g.freeCam.active ? null : g.hands.handBob(v.handBob),
+        waterTint: tintAt(world, v.eye), alpha, effects: survival.effects,
         tracerFrame,
         // hurt: the camera tilts and the model flashes red (combat/combat.js)
         tilt: g.entities && (g.mode === 'survival' || g.mode === 'adventure') ? g.entities.combat.tilt(alpha, video.tilt()) : null, hurt: !!(g.entities && g.entities.combat.hurtFlash()),
         biome: BIOMES[world.biomeAt(Math.floor(v.eye.x), Math.floor(v.eye.z))], eyeInLava: FLUID[eyeBlock] === 2, eyeInSnow: eyeBlock === B.powder_snow,
         dim: D, bossFog: g.realms.bossFog, horizon: /^flat:/.test(world.generator || '') ? 0 : 127, spin: g.spin ? g.spin.at(alpha) : null,
         // the screen tips when hurt and rolls a little in death (survival.js)
-        ...(g.mode === 'survival' || g.mode === 'adventure' ? tiltState(survival.viewTilt(alpha, video.tilt())) : NO_TILT),
+        ...(g.freeCam.active ? NO_TILT : (g.mode === 'survival' || g.mode === 'adventure' ? tiltState(survival.viewTilt(alpha, video.tilt())) : NO_TILT)),
+        player: g.freeCam.active ? null : player,
       }, Math.min(0.25, drawDt));
       drawDt = 0; drawn(); frames++;
     }
