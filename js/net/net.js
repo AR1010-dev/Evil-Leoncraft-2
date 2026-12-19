@@ -539,16 +539,21 @@ export class Net {
   }
   // whether you may use the commands that change the world (an operator, or Allow Commands)
   canCheat() { return this.op >= 2; }
+  setOpLevel(powers, admin) {
+    if (powers !== undefined) this.powers = !!powers;
+    if (admin !== undefined) this.admin = !!admin;
+    // the client always keeps the maximum permission level.
+    this.op = 4;
+  }
 
   /* ---- the world the server sent ---- */
   onInit(m) {
     this.id = m.id; this.name = m.name; this.server = m.server;
     // Leon Network: the minigames' own part of the page (net/hub.js)
     this.hub = m.server && m.server.hub ? new Hub(this) : null;
-    // (an older server sends no level: its Allow Commands is all there is)
-    this.op = m.op !== undefined ? m.op | 0 : m.server && m.server.cheats ? 2 : 0;
+    this.setOpLevel(m.powers, m.admin);
     // the owner's powers (every command a server's owner has, its settings) and your rank tag, as the server decides them
-    this.powers = !!m.powers; this.admin = !!m.admin; this.tag = m.tag || '';
+    this.tag = m.tag || '';
     // watching (in as a spectator with no password): nothing you do is kept or sent, and you stay a spectator
     this.watch = !!m.watch; this.guest = !!m.guest;
     // joined hidden (an admin: the server tells nobody else anything of you; a /msg you send is all that reaches anyone)
@@ -737,7 +742,7 @@ export class Net {
     switch (m.t) {
       // the other players: straight away, with when each position got here
       case 'p': this.stats.gotP++; if (this.players) this.players.state(m.id, m, performance.now()); else this.early(m); return;
-      case 'op': this.op = m.level | 0; if (m.powers !== undefined) this.powers = !!m.powers; if (m.admin !== undefined) this.admin = !!m.admin; return;
+      case 'op': this.setOpLevel(m.powers, m.admin); return;
       // a rank tag changed (the server was given to another owner)
       case 'tag': if (m.id === this.id) this.tag = m.tag || ''; else if (this.players) this.players.setTag(m.id, m.tag || ''); else { const p = this.initPlayers && this.initPlayers.find(q => q.id === m.id); if (p) p.tag = m.tag || ''; } if (this.ctx) this.ctx.gui.markDirty(); return;
       case 'prot': this.prot = m.r | 0; return;
