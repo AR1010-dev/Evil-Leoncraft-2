@@ -1,5 +1,6 @@
 const TRACER_VERTEX_SHADER = `
   uniform vec2 uResolution;
+  uniform mat4 uViewProjection;
   attribute vec3 aStart;
   attribute vec3 aEnd;
   attribute float aAlong;
@@ -11,8 +12,8 @@ const TRACER_VERTEX_SHADER = `
   varying float vOpacity;
 
   void main() {
-    vec4 startClip = projectionMatrix * modelViewMatrix * vec4(aStart, 1.0);
-    vec4 endClip = projectionMatrix * modelViewMatrix * vec4(aEnd, 1.0);
+    vec4 startClip = uViewProjection * vec4(aStart, 1.0);
+    vec4 endClip = uViewProjection * vec4(aEnd, 1.0);
     vec2 screenDelta = (endClip.xy / endClip.w - startClip.xy / startClip.w) * uResolution;
     float lineLength = length(screenDelta);
     vec2 perpendicular = lineLength > 0.0001
@@ -132,8 +133,12 @@ export class TracerRenderer {
     const initialWidth = Math.max(1, Number(this.options.viewportWidth) || (typeof window === 'undefined' ? 1 : window.innerWidth * pixelRatio));
     const initialHeight = Math.max(1, Number(this.options.viewportHeight) || (typeof window === 'undefined' ? 1 : window.innerHeight * pixelRatio));
     this._resolution = new THREE.Vector2(initialWidth, initialHeight);
+    this._viewProjection = new THREE.Matrix4();
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uResolution: { value: this._resolution } },
+      uniforms: {
+        uResolution: { value: this._resolution },
+        uViewProjection: { value: this._viewProjection },
+      },
       vertexShader: TRACER_VERTEX_SHADER,
       fragmentShader: TRACER_FRAGMENT_SHADER,
       transparent: true,
@@ -200,6 +205,9 @@ export class TracerRenderer {
     }
 
     camera.updateWorldMatrix(true, false);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    this._viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     camera.getWorldPosition(this._cameraPosition);
     camera.getWorldDirection(this._cameraForward);
     const viewer = frame.playerPosition;
