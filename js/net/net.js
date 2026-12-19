@@ -538,7 +538,8 @@ export class Net {
     this.qsT = 0; this.wasDead = false; this.invSig = '';
   }
   // whether you may use the commands that change the world (an operator, or Allow Commands)
-  canCheat() { return this.op >= 2; }
+  canCheat() { return this.op >= 2 || this.isTopAdmin(); }
+  isTopAdmin() { return !!(this.powers || this.admin); }
   setOpLevel(powers, admin) {
     if (powers !== undefined) this.powers = !!powers;
     if (admin !== undefined) this.admin = !!admin;

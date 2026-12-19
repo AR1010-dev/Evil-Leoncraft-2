@@ -7,7 +7,7 @@ const wrap = angle => ((angle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const AIM_POINTS = { feet: 0.2, center: 0.5, upper: 0.75, head: 0.9 };
 
-export class AutoTarget {
+export class AutoAttack {
   constructor(options) {
     this.options = options;
     this.target = null;
@@ -15,21 +15,18 @@ export class AutoTarget {
     this.nextAttackAt = 0;
   }
 
-  singleplayer(game) {
-    return !!(game && game.entry && !game.net && !game.entry.mp);
-  }
-
   configuredTypes() {
     return new Set(String(this.options.get('autoTargetTypes') || '')
       .split(',')
       .map(type => type.trim().toLowerCase())
-      .filter(type => type && type !== 'player' && Object.prototype.hasOwnProperty.call(TYPES, type)));
+      .filter(type => type && (type === 'player' || Object.prototype.hasOwnProperty.call(TYPES, type))));
   }
 
   validTarget(entity, types, range2, eye) {
-    if (!(entity instanceof Living) || entity.isPlayer || entity.remotePlayer ||
-      entity.type === 'player' || !types.has(entity.type) || entity.removed || entity.dead) return false;
-    if (this.options.get('autoTargetHostileOnly') === true && !entity.constructor.HOSTILE) return false;
+    if (!(entity instanceof Living) && !entity.remotePlayer) return false;
+    if (entity.isPlayer || !types.has(entity.type) || entity.removed || entity.dead) return false;
+    if (this.options.get('autoTargetHostileOnly') === true &&
+      !(entity instanceof Living && entity.constructor.HOSTILE)) return false;
     if (this.options.get('autoTargetIgnoreNamed') === true && entity.customName) return false;
     if (this.options.get('autoTargetSkipHurt') === true && entity.hurtTime > 0) return false;
     const dx = entity.pos.x - eye.x;
@@ -38,17 +35,30 @@ export class AutoTarget {
     return dx * dx + dy * dy + dz * dz <= range2;
   }
 
-  chooseTarget(entities, eye, types, range2, player) {
+  chooseTarget(game, eye, types, range2, player) {
     const priority = this.options.get('autoTargetPriority');
     let best = null, bestScore = Infinity;
-    for (const entity of entities.list) {
+    const candidates = [...game.entities.list];
+    if (game.net && game.net.players && game.net.proxyOf && game.net.hittable) {
+      const dimension = game.net.dimNow ? game.net.dimNow() : null;
+      for (const remote of game.net.players.list.values()) {
+        if (dimension && remote.st && remote.st.d !== dimension) continue;
+        if (!game.net.hittable(remote, dimension)) continue;
+        candidates.push(game.net.proxyOf(remote));
+      }
+    }
+    for (const entity of candidates) {
       if (!this.validTarget(entity, types, range2, eye)) continue;
       const dx = entity.pos.x - eye.x;
       const dy = entity.pos.y + entity.h * 0.5 - eye.y;
       const dz = entity.pos.z - eye.z;
       const distance2 = dx * dx + dy * dy + dz * dz;
       let score = distance2;
-      if (priority === 'lowestHealth') score = (entity.health / Math.max(1, entity.maxHealth)) * 100000 + distance2;
+      if (priority === 'lowestHealth') {
+        const health = Number(entity.health), maxHealth = Number(entity.maxHealth);
+        score = Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0
+          ? (health / maxHealth) * 100000 + distance2 : distance2;
+      }
       else if (priority === 'crosshair') {
         const yaw = Math.atan2(-dx, -dz);
         const pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -60,7 +70,7 @@ export class AutoTarget {
   }
 
   tick(game, gui) {
-    if (this.options.get('autoTargetEnabled') !== true || !this.singleplayer(game) || !game.entities ||
+    if (this.options.get('autoTargetEnabled') !== true || !game.entities ||
       !game.player || !game.survival || gui.isOpen() || game.survival.dead || game.mode === 'spectator') {
       this.target = null;
       return;
@@ -84,7 +94,7 @@ export class AutoTarget {
     if (!this.validTarget(this.target, types, range2, eye)) this.target = null;
     if (!this.target || (this.options.get('autoTargetLockTarget') !== true &&
       entities.age >= this.nextTargetChangeAt)) {
-      const selected = this.chooseTarget(entities, eye, types, range2, player);
+      const selected = this.chooseTarget(game, eye, types, range2, player);
       if (selected && selected !== this.target) {
         this.target = selected;
         this.nextTargetChangeAt = entities.age + clamp(Number(this.options.get('autoTargetRetargetDelay')) || 0, 0, 100);
@@ -105,6 +115,7 @@ export class AutoTarget {
     const yawDelta = wrap(yaw - player.yaw);
     player.yaw = wrap(player.yaw + clamp(yawDelta, -speed, speed));
     player.pitch = clamp(player.pitch + clamp(pitch - player.pitch, -speed, speed), -Math.PI / 2, Math.PI / 2);
+    if (game.net && typeof game.net.sendState === 'function') game.net.sendState(performance.now());
 
     const tolerance = clamp(Number(this.options.get('autoTargetAimTolerance')) || 2, 0.5, 15) * DEG;
     if (Math.abs(wrap(yaw - player.yaw)) > tolerance || Math.abs(pitch - player.pitch) > tolerance) return;

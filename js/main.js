@@ -65,7 +65,7 @@ import { Spin } from './render/screenfx.js?v=118';
 import { TracerRenderer } from './render/tracer.js?v=118';
 import { Minimap } from './ui/minimap.js?v=118';
 import { AutoOffhand } from './autooffhand.js?v=118';
-import { AutoTarget } from './autotarget.js?v=118';
+import { AutoAttack } from './autoattack.js?v=118';
 const LOCAL_PAGE = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
 const THREE = window.THREE;
 function storageHighlightKind(id) {
@@ -1096,7 +1096,7 @@ async function boot() {
     game = { entry, world, player, fluids, inv, survival, inter, save, saves, dim, mode, spawn, time: st && st.time !== undefined ? st.time : 1500, saveT: 0, hands, collector,
       autoArmor: new AutoArmor(options),
       autoOffhand: new AutoOffhand(options),
-      autoTarget: new AutoTarget(options),
+      autoAttack: new AutoAttack(options),
       // your /sethome homes in this world (commands.js; on a server the server keeps them)
       homes: st && st.homes && typeof st.homes === 'object' && !Array.isArray(st.homes) ? st.homes : {} };
     // FOV, FOV Effects and View Bobbing as set in Options, from the first frame
@@ -1957,7 +1957,7 @@ async function boot() {
       if (g.net) g.net.tick(now - acc * 1000);
       if (g.autoArmor) g.autoArmor.tick(g, gui, performance.now());
       if (g.autoOffhand) g.autoOffhand.tick(g, gui, performance.now());
-      if (g.autoTarget) g.autoTarget.tick(g, gui);
+      if (g.autoAttack) g.autoAttack.tick(g, gui);
       // every ten seconds, what changed goes into the browser's storage
       if (++g.saveT >= 200) { g.saveT = 0; saveGame(); }
       g.tickMs = (g.tickMs || 0) * 0.95 + (performance.now() - tick0) * 0.05;
@@ -2144,7 +2144,7 @@ async function boot() {
     isLeaf: b => !BLOCKS[b] || BLOCKS[b].leaves || BLOCKS[b].log || !BLOCKS[b].solid,
     // for test harnesses: log in without typing (account.login(name, password) -> the server's answer; the login screen closes itself)
     account: {
-      get name() { return Account.name; }, get ready() { return Account.ready; }, get admin() { return Account.admin; }, get session() { return Account.session; },
+      get name() { return Account.name; }, get ready() { return Account.ready; }, get admin() { return Account.hasAdminAccess; }, get session() { return Account.session; },
       login: async (name, password) => { const r = await Account.login(name, password); if (r.ok && gui.screen instanceof LoginScreen) gui.back(); return r; },
       create: async (name, password) => { const r = await Account.create(name, password); if (r.ok && gui.screen instanceof LoginScreen) gui.back(); return r; },
       logout: () => Account.logout(), check: () => Account.check(),

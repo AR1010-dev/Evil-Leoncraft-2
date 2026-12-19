@@ -108,6 +108,8 @@ export const Account = {
   get mod() { return !!(this.session && this.session.mod); },
   // an admin Leon made (shown [ADMIN]; Leon himself, the owner, is admin): a mod with every command, who may join hidden
   get staffAdmin() { return !!(this.session && this.session.staffAdmin); },
+  // top admin access: the owner and admins Leon made
+  get hasAdminAccess() { return this.admin || this.staffAdmin; },
   // playing as a guest: no account, a name of Guest_ and four digits (a server may give another if that one is in use)
   get guest() { return !!(this.session && this.session.guest); },
   playAsGuest() {

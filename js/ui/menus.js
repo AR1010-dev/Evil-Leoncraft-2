@@ -255,7 +255,7 @@ export class TitleScreen extends Screen {
     // (offline, with only the kept session: no servers to reach)
     if (Account.offline && !Account.checked) { mp.active = false; mp.tooltip = "Can't reach the login server"; }
     // who you are, top left (Account: change your password), Log Out and, for an admin, Admin top right
-    this.acctSig = Account.name + '|' + Account.ready + '|' + Account.offline + '|' + Account.admin;
+    this.acctSig = Account.name + '|' + Account.ready + '|' + Account.offline + '|' + Account.hasAdminAccess;
     if (Account.guest) {
       const who = 'Playing as ' + Account.name + ' (guest)', ww = g.textWidth(who);
       this.add(new TextLink(2, 2, ww, who, () => g.open(new LoginScreen(null)), WHITE));
@@ -264,7 +264,7 @@ export class TitleScreen extends Screen {
       const who = 'Logged in as ' + Account.name, ww = g.textWidth(who);
       this.add(new TextLink(2, 2, ww, who, () => g.open(new AccountScreen()), WHITE));
       this.add(new Button(W - 64, 4, 60, 20, 'Log Out', () => logOut(g)));
-      if (Account.admin) this.add(new Button(W - 128, 4, 60, 20, 'Admin', () => withAccount(g, () => g.open(new AdminScreen()))));
+      if (Account.hasAdminAccess) this.add(new Button(W - 128, 4, 60, 20, 'Admin', () => withAccount(g, () => g.open(new AdminScreen()))));
     }
     // (Skins beside Realms: what you wear, any time, no account needed)
     this.add(new Button(W / 2 - 100, l + 48, 98, 20, 'Skins', () => g.open(new SkinsScreen()), 'Change your skin and cape'));
@@ -325,7 +325,7 @@ export class TitleScreen extends Screen {
     if (Account.session && Account.offline && !Account.checked) g.text("Offline: can't reach the login server", 2, 12, 0xA0A0A0);
     if (UPDATE.newer) { const long = 'Leon has updated the game: reload the page to play the new version'; g.text(g.textWidth(long) + 4 <= W ? long : 'Leon has updated the game: reload the page', 2, H - 20, 0xFFFF55); }
     // (logged in or out since this was laid out, while it was on top: laid out again)
-    const sig = Account.name + '|' + Account.ready + '|' + Account.offline + '|' + Account.admin;
+    const sig = Account.name + '|' + Account.ready + '|' + Account.offline + '|' + Account.hasAdminAccess;
     if (sig !== this.acctSig && this.gui && this.gui.screen === this) { this.gui._initScreen(this); this.gui.markDirty(); }
     super.render(g, mx, my, dt);
     ctx.globalAlpha = 1;
@@ -874,9 +874,9 @@ export class EvilleoncraftSettingsScreen extends OptionsListScreen {
       new WidgetRow(open(AutoArmorSettingsScreen), open(AutoOffhandSettingsScreen)),
       new WidgetRow(new Button(0, 0, 310, 20, 'Rapid Placement (FastPlace)...', () => g.open(new FastPlaceSettingsScreen()))),
       new CategoryRow('Gameplay'),
-      new WidgetRow(new Button(0, 0, 150, 20, 'Auto Target Settings...', () => g.open(new AutoTargetSettingsScreen())),
-        optToggle(this.options, 'autoTargetEnabled', 'Enable Auto Target',
-          'Rotates toward and attacks selected mobs in offline single-player only. Player entities are never targeted.')),
+      new WidgetRow(new Button(0, 0, 150, 20, 'Auto Attack Settings...', () => g.open(new AutoAttackSettingsScreen())),
+        optToggle(this.options, 'autoTargetEnabled', 'Enable Auto Attack',
+          'Aims and attacks selected targets in offline and multiplayer worlds.')),
       new WidgetRow(optToggle(this.options, 'singleplayerNoKnockback', 'No Knockback (Singleplayer)',
         'Prevents knockback only in offline single-player worlds. Has no effect in multiplayer.')),
       new CategoryRow('Controls'),
@@ -1182,8 +1182,8 @@ class AutoArmorSettingsScreen extends OptionsListScreen {
   }
 }
 
-class AutoTargetSettingsScreen extends OptionsListScreen {
-  constructor() { super('Auto Target (Singleplayer)'); }
+class AutoAttackSettingsScreen extends OptionsListScreen {
+  constructor() { super('Auto Attack'); }
   rows(list) {
     const o = this.options;
     const cycle = (key, label, values, names = {}) => new CycleButton(0, 0, 150, 20, label, {
@@ -1199,12 +1199,12 @@ class AutoTargetSettingsScreen extends OptionsListScreen {
       filter: value => /^[a-z0-9_, ]*$/i.test(value),
       onChange: value => o.set('autoTargetTypes', value),
     });
-    targets.tooltip = 'Comma-separated mob type IDs. Player entities are always excluded.';
+    targets.tooltip = 'Comma-separated target type IDs. Use player for other players.';
     list.entries = [
-      new CategoryRow('Offline Single-player Only'),
-      new WidgetRow(optToggle(o, 'autoTargetEnabled', 'Enable Auto Target',
-        'Disabled automatically whenever a multiplayer connection is present.')),
-      new CategoryRow('Target Mob IDs (comma-separated)'),
+      new CategoryRow('Offline & Multiplayer'),
+      new WidgetRow(optToggle(o, 'autoTargetEnabled', 'Enable Auto Attack',
+        'Works in offline worlds and multiplayer servers.')),
+      new CategoryRow('Target Type IDs (comma-separated)'),
       new WidgetRow(targets),
       new CategoryRow('Target Selection'),
       new WidgetRow(cycle('autoTargetPriority', 'Target Priority', ['nearest', 'lowestHealth', 'crosshair'], {
@@ -1277,6 +1277,74 @@ class AutoOffhandStatusButton extends Button {
   }
 }
 
+class AutoOffhandItemEntry {
+  constructor(id) { this.id = id; }
+  render(g, list, i, top, left, width, h, mx, my, hovered) {
+    const label = this.id ? (displayName(this.id) || itemName(this.id) || 'Item ' + this.id) : 'Select item';
+    const internal = this.id ? itemName(this.id) : '';
+    g.text(g.font.trim(label, width - 8), left + 4, top + 2, hovered ? WHITE : GREY, false);
+    if (internal && internal !== label.toLowerCase().replace(/ /g, '_')) g.text(g.font.trim(internal, width - 8), left + 4, top + 12, 0x707070, false);
+  }
+  mouseClicked(mx, my, button, list) {
+    if (button !== 0) return false;
+    list.setSelected(this);
+    if (list.onActivate) list.onActivate(this);
+    return true;
+  }
+}
+
+class AutoOffhandItemPickerScreen extends Screen {
+  constructor(items, current, onPick) {
+    super('Choose Auto Offhand Item');
+    this.items = items;
+    this.current = current;
+    this.onPick = onPick;
+    this.query = '';
+  }
+  init() {
+    const W = this.width, H = this.height, g = this.gui;
+    this.search = this.add(new TextField(W / 2 - 154, 31, 308, 20, {
+      value: '', maxLength: 48, hint: 'Search item name...', onChange: value => {
+        this.query = value.trim().toLowerCase();
+        this.fill();
+      }, onEnter: () => this.choose(this.list.selected),
+    }));
+    this.list = this.add(new ScrollList(0, 52, W, H - 64 - 52, 24, {
+      rowWidth: 305, selectable: true, onActivate: entry => this.choose(entry),
+    }));
+    this.add(new Button(W / 2 - 100, H - 52, 200, 20, 'Cancel', () => g.back()));
+    this.fill();
+    g.focusText(this.search);
+  }
+  fill() {
+    const q = this.query;
+    const items = this.items.filter(id => {
+      if (!q) return true;
+      const name = id ? (displayName(id) || itemName(id) || 'Item ' + id) : 'Select item';
+      return name.toLowerCase().includes(q) || (id ? itemName(id).toLowerCase().includes(q) : false);
+    });
+    this.list.entries = items.map(id => new AutoOffhandItemEntry(id));
+    this.list.selected = this.list.entries.find(e => e.id === this.current) || null;
+    this.list.setScroll(this.list.scroll);
+    if (this.gui) this.gui.markDirty();
+  }
+  choose(entry) {
+    if (!entry) return;
+    const g = this.gui;
+    g.back();
+    if (this.onPick) this.onPick(entry.id);
+  }
+  keyPressed(e) {
+    if (super.keyPressed(e)) return true;
+    if (e.key === 'Enter') { this.choose(this.list.selected); return true; }
+    return false;
+  }
+  render(g, mx, my, dt) {
+    g.centered(this.title, this.width / 2, 12, WHITE);
+    super.render(g, mx, my, dt);
+  }
+}
+
 class AutoOffhandSettingsScreen extends OptionsListScreen {
   constructor() {
     super('Auto Offhand');
@@ -1294,6 +1362,7 @@ class AutoOffhandSettingsScreen extends OptionsListScreen {
     const availableItems = hooks.autoOffhandItems ? hooks.autoOffhandItems() : [];
     if (profile.itemId && !availableItems.includes(profile.itemId)) availableItems.unshift(profile.itemId);
     if (!availableItems.includes(0)) availableItems.unshift(0);
+    const itemLabel = profile.itemId ? (displayName(profile.itemId) || itemName(profile.itemId) || 'Item ' + profile.itemId) : 'Select item';
     const [min, max, unit] = OFFHAND_CONDITION_LIMITS[profile.condition];
     const threshold = new Slider(0, 0, 150, 20, {
       min, max, step: 1, value: profile.threshold,
@@ -1310,11 +1379,11 @@ class AutoOffhandSettingsScreen extends OptionsListScreen {
           onChange: v => { this.profileIndex = v; refresh(); },
         })),
       new WidgetRow(new Checkbox(0, 0, 'Profile Enabled', profile.enabled, v => setProfile({ enabled: v })),
-        new CycleButton(0, 0, 150, 20, 'Target Item', {
-          values: availableItems, value: profile.itemId,
-          format: id => id ? (displayName(id) || itemName(id) || 'Item ' + id) : 'Select item',
-          onChange: itemId => setProfile({ itemId }),
-        })),
+        new Button(0, 0, 150, 20, 'Target Item: ' + itemLabel, () =>
+          this.gui.open(new AutoOffhandItemPickerScreen(availableItems, profile.itemId, itemId => {
+            setProfile({ itemId });
+            refresh();
+          })))),
       new CategoryRow('Trigger'),
       new WidgetRow(new CycleButton(0, 0, 150, 20, 'Trigger', {
         values: OFFHAND_CONDITIONS, value: profile.condition,
@@ -1564,7 +1633,7 @@ const BINDS = [
   ['Evilleoncraft Modules', [
     ['modMinimap', 'Toggle Minimap'], ['modPlayerOutline', 'Toggle Player Outline'], ['modPlayerTags', 'Toggle Player Tags'],
     ['modBlockHighlights', 'Toggle Block Highlights'], ['modDropHighlights', 'Toggle Drop Highlights'], ['modChunkMarkers', 'Toggle Chunk Markers'],
-    ['modXray', 'Toggle X-Ray'], ['modChams', 'Toggle Chams'], ['modAutoTarget', 'Toggle Auto Target'],
+    ['modXray', 'Toggle X-Ray'], ['modChams', 'Toggle Chams'], ['modAutoTarget', 'Toggle Auto Attack'],
   ]],
 ];
 

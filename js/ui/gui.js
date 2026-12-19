@@ -322,7 +322,7 @@ export const DEFAULT_OPTIONS = {
   autoOffhandEnabled: false,
   autoOffhandProfiles: Array.from({ length: 10 }, () => ({ enabled: false, itemId: 0, condition: 'health', threshold: 6 })),
   autoTargetEnabled: false,
-  autoTargetTypes: 'zombie,skeleton,creeper,spider,enderman,witch,slime',
+  autoTargetTypes: 'zombie,skeleton,creeper,spider,enderman,witch,slime,player',
   autoTargetRange: 3,
   autoTargetTurnSpeed: 18,
   autoTargetAimPoint: 'upper',

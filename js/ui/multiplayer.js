@@ -48,7 +48,7 @@ const writeMap = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); }
 const REQUEST_NOTICE = 'Please provide a valid reasoning in at least 3 sentences for why you want to create this server. If it is not worthy then I will not approve it because my storage is getting full. You can always play on a public server as well.';
 const NOTICE = 0xFFFF55;
 // (requests are approved by the owner and the admins he makes, not by plain mods)
-const staffHere = () => Account.admin || Account.staffAdmin;
+const staffHere = () => Account.hasAdminAccess;
 // (only the owner makes a server at once)
 const makesAtOnce = () => Account.admin;
 const reqAgo = t => { const s = Math.max(0, (Date.now() - (t || 0)) / 1000); return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; };
